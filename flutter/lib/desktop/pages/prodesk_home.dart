@@ -12,6 +12,7 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 // ProDesk: compact main window (connect box, own ID and password, history and favorites).
 
@@ -77,6 +78,16 @@ String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
 Future<void> prodeskOpenAbout() async {
   try {
     final html = await rootBundle.loadString('assets/prodesk_about.html');
+    if (Platform.isAndroid || Platform.isIOS) {
+      // Phones: show the same HTML page inside the app.
+      final controller = WebViewController()..loadHtmlString(html);
+      await Navigator.of(globalKey.currentContext!).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('ProDesk™')),
+                body: WebViewWidget(controller: controller),
+              )));
+      return;
+    }
     final file =
         File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
     await file.writeAsString(html);

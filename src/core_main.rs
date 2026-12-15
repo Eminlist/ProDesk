@@ -146,7 +146,11 @@ pub fn core_main() -> Option<CoreMainAction> {
         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
     }
     #[cfg(windows)]
-    if args.is_empty() && crate::platform::windows::auto_install_or_launch_installed() {
+    // ProDesk: a file named "...portable..." never installs itself, it just runs.
+    if args.is_empty()
+        && !arg_exe.to_lowercase().contains("portable")
+        && crate::platform::windows::auto_install_or_launch_installed()
+    {
         return None;
     }
     let click_setup = cfg!(windows) && args.is_empty() && crate::common::is_setup(&arg_exe);

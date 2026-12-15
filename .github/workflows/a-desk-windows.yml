@@ -173,11 +173,20 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "signing failed" }
           Remove-Item "$env:RUNNER_TEMP\sign.pfx" -Force
 
+      - name: Make Setup and Portable copies
+        # Same program, behaviour depends on the file name: Setup installs on first run,
+        # Portable (name contains "portable") runs without installing.
+        shell: bash
+        run: |
+          cd SignOutput
+          cp "${OUT_EXE}" ProDesk_Setup_install.exe
+          cp "${OUT_EXE}" ProDesk_Portable.exe
+
       - name: Write SHA-256
         shell: bash
         run: |
           cd SignOutput
-          sha256sum "${OUT_EXE}" | tee "${OUT_EXE}.sha256"
+          sha256sum *.exe | tee SHA256SUMS.txt
 
       - name: Upload A-Service_Remote_x64.exe
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

@@ -92,6 +92,12 @@ jobs:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
           doNotCache: true
 
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg\installed
+          key: prodesk-vcpkg-win-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json') }}
+
       - name: Install vcpkg dependencies
         env:
           VCPKG_BINARY_SOURCES: clear
@@ -104,6 +110,17 @@ jobs:
             done
             exit 1
           fi
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\.cargo\registry
+            ~\.cargo\git
+            target
+          key: prodesk-cargo-win-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            prodesk-cargo-win-${{ env.RUST_VERSION }}-
 
       - name: Build ProDesk
         run: |

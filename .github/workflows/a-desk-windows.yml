@@ -31,6 +31,8 @@ jobs:
   build-windows:
     needs: [generate-bridge, build-topmost-window]
     runs-on: windows-2022
+    permissions:
+      contents: write
     steps:
       - name: Checkout source code
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
@@ -212,3 +214,11 @@ jobs:
           name: ProDesk_x64
           path: ./SignOutput/
           if-no-files-found: error
+
+      - name: Publish to the "latest" release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
+          gh release upload latest SignOutput/ProDesk_Setup_install.exe SignOutput/ProDesk_Portable.exe SignOutput/SHA256SUMS.txt --clobber

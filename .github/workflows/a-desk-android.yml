@@ -19,6 +19,8 @@ jobs:
       use-cache: false
 
   build-android:
+    permissions:
+      contents: write
     needs: [generate-bridge]
     runs-on: ubuntu-24.04
     steps:
@@ -177,3 +179,10 @@ jobs:
           name: ProDesk_arm64
           path: ./out/
           if-no-files-found: error
+
+      - name: Publish to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
+          gh release upload latest out/ProDesk_arm64.apk out/ProDesk_arm64.apk.sha256 --clobber

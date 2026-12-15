@@ -43,6 +43,13 @@ fn finish_macos_update(result: hbb_common::ResultType<()>) -> Option<CoreMainAct
 /// If it returns [`Some`], the action determines whether to start the UI or report failure.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn core_main() -> Option<CoreMainAction> {
+    // ProDesk portable: a plain start wipes the temp settings of the previous run.
+    #[cfg(windows)]
+    if config::is_portable_run() && std::env::args().count() == 1 {
+        let mut dir = std::env::temp_dir();
+        dir.push("ProDesk_Portable");
+        let _ = std::fs::remove_dir_all(dir);
+    }
     // Before global_init: with drm its is_x11() can read Config (allow-drm-capture), and Config
     // loads from a path named after the custom client's app name. global_init's first two steps
     // run first, for the custom client: its signature check uses libsodium, and the probe child
@@ -148,7 +155,7 @@ pub fn core_main() -> Option<CoreMainAction> {
     #[cfg(windows)]
     // ProDesk: a file named "...portable..." never installs itself, it just runs.
     if args.is_empty()
-        && !arg_exe.to_lowercase().contains("portable")
+        && !config::is_portable_run()
         && crate::platform::windows::auto_install_or_launch_installed()
     {
         return None;

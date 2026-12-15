@@ -63,5 +63,5 @@ flutter/web/
 flutter/*.sh
 
 # A-Desk local files
-/A-Service_Remote_x64.exe
+/ProDesk_x64.exe
 *.exe

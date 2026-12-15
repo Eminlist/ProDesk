@@ -68,7 +68,7 @@ lazy_static::lazy_static! {
     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
-    pub static ref APP_NAME: RwLock<String> = RwLock::new("A-Service_Remote".to_owned());
+    pub static ref APP_NAME: RwLock<String> = RwLock::new("ProDesk".to_owned());
     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
@@ -466,6 +466,15 @@ pub fn get_online_state() -> i64 {
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+/// True when the program was started from the file named "...portable...".
+/// The packer passes its own file name in `RUSTDESK_APPNAME` to the program and all its children.
+#[cfg(windows)]
+pub fn is_portable_run() -> bool {
+    std::env::var("RUSTDESK_APPNAME")
+        .map(|v| v.to_lowercase().contains("portable"))
+        .unwrap_or(false)
+}
+
 fn patch(path: PathBuf) -> PathBuf {
     if let Some(_tmp) = path.to_str() {
         #[cfg(windows)]
@@ -951,6 +960,15 @@ impl Config {
             let org = "".to_owned();
             #[cfg(target_os = "macos")]
             let org = ORG.read().unwrap().clone();
+            // ProDesk portable: settings live only in the Windows temp folder (nothing is kept).
+            #[cfg(windows)]
+            if is_portable_run() {
+                let mut path = std::env::temp_dir();
+                path.push("ProDesk_Portable");
+                path.push("config");
+                path.push(p);
+                return path;
+            }
             // /var/root for root
             if let Some(project) =
                 directories_next::ProjectDirs::from("", &org, &APP_NAME.read().unwrap())

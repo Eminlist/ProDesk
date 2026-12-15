@@ -674,6 +674,10 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         }
         #[cfg(windows)]
         base::platform::windows::start_cpu_performance_monitor();
+        #[cfg(windows)]
+        if is_server {
+            crate::emin_folder::cleanup_leftover();
+        }
     });
 
     if is_server {

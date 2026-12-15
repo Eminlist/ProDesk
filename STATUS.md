@@ -1,12 +1,12 @@
 # A-Desk — status (no secrets here)
 
-A-Desk is the A-SERVICE remote-desktop program ("A-SERVICE Remote"), built from the official
-RustDesk 1.5.5 source (AGPL-3.0, see LICENCE). The portable output is `A-Service_Remote_x64.exe`.
+A-Desk is the A-SERVICE remote-desktop program ("ProDesk"), built from the official
+RustDesk 1.5.5 source (AGPL-3.0, see LICENCE). The portable output is `ProDesk_x64.exe`.
 
 ## What differs from upstream
 - Server: `desk.protechtor.app` (A record -> 132.145.249.53, DNS only). Server public key
   `wJZRD2f8zKJwFcUwF420Tbg63TVbPyWfc9ETpwlXGdg=` is set in `libs/hbb_common/src/config.rs`.
-- Name: `APP_NAME = "A-Service_Remote"` (config.rs). RustDesk's own `translate()` swaps the brand in all UI text.
+- Name: `APP_NAME = "ProDesk"` (config.rs). RustDesk's own `translate()` swaps the brand in all UI text.
 - Updates: `do_check_software_update()` in `src/common.rs` returns immediately. The program never updates
   itself; the A-SERVICE main app replaces the exe (SHA-256 checked).
 - Look: new icons (`res/`, `flutter/assets/icon.png`, `logo.png`, `flutter/windows/runner/resources/app_icon.ico`),
@@ -17,11 +17,11 @@ RustDesk 1.5.5 source (AGPL-3.0, see LICENCE). The portable output is `A-Service
   `SIGN_PFX_BASE64` and `SIGN_PFX_PASSWORD` exist.
 
 - First launch on Windows installs the program in the background (UAC prompt once) into
-  `C:\Program Files\A-Service_Remote` and opens the installed copy
+  `C:\Program Files\ProDesk` and opens the installed copy
   (`auto_install_or_launch_installed()` in `src/platform/windows.rs`, called from `src/core_main.rs`).
   Later launches of a portable copy hand over to the installed one. If installation fails it runs portable.
-- Android: app id `app.protechtor.adesk`, name "A-SERVICE Remote", workflow `a-desk-android.yml` builds the signed
-  `A-Service_Remote_arm64.apk`. Signing key: repo secrets `ANDROID_*`; backup on Emin's PC in `.ssh\a-desk_android`.
+- Android: app id `app.protechtor.adesk`, name "ProDesk", workflow `a-desk-android.yml` builds the signed
+  `ProDesk_arm64.apk`. Signing key: repo secrets `ANDROID_*`; backup on Emin's PC in `.ssh\a-desk_android`.
 
 ## Server (Oracle Cloud, Frankfurt)
 - VM `a-desk`, Ubuntu 24.04, public IP 132.145.249.53 (ephemeral), user `ubuntu`.

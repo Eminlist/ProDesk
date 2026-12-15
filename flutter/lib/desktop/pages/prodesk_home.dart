@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 // ProDesk: compact main window (connect box, own ID and password, history and favorites).
 
@@ -70,6 +72,20 @@ Future<bool> prodeskSetPassword(String pw) async {
 }
 
 String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
+
+/// Opens the About / Privacy page (an HTML file shipped inside the program).
+Future<void> prodeskOpenAbout() async {
+  try {
+    final html = await rootBundle.loadString('assets/prodesk_about.html');
+    final file =
+        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
+    await file.writeAsString(html);
+    await launchUrl(Uri.file(file.path));
+  } catch (e) {
+    debugPrint('prodeskOpenAbout: $e');
+    showToast('Səhifə açılmadı');
+  }
+}
 
 void prodeskCopy(String text) {
   Clipboard.setData(ClipboardData(text: text));
@@ -274,6 +290,17 @@ class _ProDeskHomeState extends State<ProDeskHome>
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
           Expanded(child: PeerTabPage()),
+          InkWell(
+            onTap: prodeskOpenAbout,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Haqqında  ·  Məxfilik siyasəti',
+                  style: TextStyle(
+                      color: muted,
+                      fontSize: 11,
+                      decoration: TextDecoration.underline)),
+            ),
+          ),
         ]),
       ),
     ]);

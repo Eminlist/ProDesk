@@ -1,6 +1,6 @@
-name: A-Desk Windows x64
+name: ProDesk Windows x64
 
-# Builds the portable A-Service_Remote_x64.exe. Manual only, so private-repo
+# Builds the portable ProDesk_x64.exe. Manual only, so private-repo
 # Actions minutes are spent when asked for.
 on:
   workflow_dispatch:
@@ -10,8 +10,8 @@ env:
   LLVM_VERSION: "15.0.6"
   FLUTTER_VERSION: "3.24.5"
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
-  APP_EXE: "A-Service_Remote.exe"
-  OUT_EXE: "A-Service_Remote_x64.exe"
+  APP_EXE: "ProDesk.exe"
+  OUT_EXE: "ProDesk_x64.exe"
 
 jobs:
   generate-bridge:
@@ -105,7 +105,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build A-Desk
+      - name: Build ProDesk
         run: |
           python3 .\build.py --portable --flutter --skip-portable-pack --hwcodec --vram
           mv ./flutter/build/windows/x64/runner/Release ./a-desk
@@ -131,7 +131,7 @@ jobs:
           name: topmostwindow-artifacts-x64
           path: "./a-desk"
 
-      - name: Rename program to A-Service_Remote.exe
+      - name: Rename program to ProDesk.exe
         shell: bash
         run: mv ./a-desk/rustdesk.exe "./a-desk/${APP_EXE}"
 
@@ -181,6 +181,7 @@ jobs:
           cd SignOutput
           cp "${OUT_EXE}" ProDesk_Setup_install.exe
           cp "${OUT_EXE}" ProDesk_Portable.exe
+          rm "${OUT_EXE}"
 
       - name: Write SHA-256
         shell: bash
@@ -188,9 +189,9 @@ jobs:
           cd SignOutput
           sha256sum *.exe | tee SHA256SUMS.txt
 
-      - name: Upload A-Service_Remote_x64.exe
+      - name: Upload ProDesk_x64.exe
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: A-Service_Remote_x64
+          name: ProDesk_x64
           path: ./SignOutput/
           if-no-files-found: error

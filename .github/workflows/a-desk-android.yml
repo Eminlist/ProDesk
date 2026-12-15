@@ -147,17 +147,29 @@ jobs:
           sed -i "s/org.gradle.jvmargs=-Xmx1024M/org.gradle.jvmargs=-Xmx2g/g" ./flutter/android/gradle.properties
           mkdir -p ./flutter/android/app/src/main/jniLibs/arm64-v8a
           cp ${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so ./flutter/android/app/src/main/jniLibs/arm64-v8a/
-          if [ -z "$SIGNING_KEY_B64" ]; then
-            # No signing secrets yet: sign with a temporary key made for this build only.
-            echo "::warning::ANDROID_SIGNING_KEY secret is missing, using a temporary signing key"
+          # Secrets may carry stray spaces or line breaks from copy and paste: clean them.
+          KEY_ALIAS=$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')
+          KEY_STORE_PASSWORD=$(printf '%s' "$KEY_STORE_PASSWORD" | tr -d '\r\n')
+          KEY_PASSWORD=$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')
+          USE_TEMP_KEY=1
+          if [ -n "$SIGNING_KEY_B64" ]; then
+            if printf '%s' "$SIGNING_KEY_B64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > ./flutter/android/prodesk.keystore 2>/dev/null \
+              && keytool -list -keystore ./flutter/android/prodesk.keystore -storepass "$KEY_STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
+              USE_TEMP_KEY=0
+            else
+              echo "::warning::ANDROID_SIGNING_KEY or its password/alias is not valid"
+              rm -f ./flutter/android/prodesk.keystore
+            fi
+          fi
+          if [ "$USE_TEMP_KEY" = "1" ]; then
+            # No usable signing secrets: sign with a temporary key made for this build only.
+            echo "::warning::Using a temporary signing key"
             KEY_ALIAS=prodesk
             KEY_STORE_PASSWORD=$(openssl rand -hex 16)
             KEY_PASSWORD=$KEY_STORE_PASSWORD
             keytool -genkeypair -keystore ./flutter/android/prodesk.keystore -storetype PKCS12 \
               -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass "$KEY_STORE_PASSWORD" -keypass "$KEY_PASSWORD" -dname "CN=ProDesk"
-          else
-            echo "$SIGNING_KEY_B64" | base64 -d > ./flutter/android/prodesk.keystore
           fi
           {
             echo "storeFile=../prodesk.keystore"

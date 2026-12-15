@@ -248,7 +248,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
-  static const Color grayBg = Color(0xFFEFEFF2);
+  static const Color grayBg = Color(0xFFF1F2F5);
   static const Color accent = Color(0xFF0071FF);
   static const Color accent50 = Color(0x770071FF);
   static const Color accent80 = Color(0xAA0071FF);
@@ -472,8 +472,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: Color(0xFF0F1014),
+    dialogBackgroundColor: Color(0xFF15171C),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -2592,6 +2592,16 @@ connectMainDesktop(String id,
         isSharedPassword: isSharedPassword,
         forceRelay: forceRelay);
   }
+  // ProDesk: after connecting, the main window goes to the tray (next to the clock).
+  try {
+    if (isWindows &&
+        Get.isRegistered<RxBool>(tag: 'stop-service') &&
+        !Get.find<RxBool>(tag: 'stop-service').value) {
+      await windowManager.hide();
+    }
+  } catch (e) {
+    debugPrint('hide to tray failed: $e');
+  }
 }
 
 /// Connect to a peer with [id].
@@ -3061,7 +3071,7 @@ int versionCmp(String v1, String v2) {
 }
 
 String getWindowName({WindowType? overrideType}) {
-  final name = bind.mainGetAppNameSync();
+  final name = 'ProDesk';
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;

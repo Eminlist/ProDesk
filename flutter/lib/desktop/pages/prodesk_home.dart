@@ -1,0 +1,471 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
+import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/models/peer_model.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/models/server_model.dart';
+import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+// ProDesk: compact main window (connect box, own ID and password, history and favorites).
+
+const _kPwOption = 'prodesk-password';
+const _kPwTimeOption = 'prodesk-password-time';
+const _kPwRotateDays = 7;
+
+/// Makes sure the permanent password exists, is not older than 7 days and that
+/// connections with it are accepted without a confirmation click.
+Future<void> prodeskEnsurePassword() async {
+  try {
+    final stored = bind.mainGetLocalOption(key: _kPwOption);
+    final last = int.tryParse(bind.mainGetLocalOption(key: _kPwTimeOption)) ?? 0;
+    final age = DateTime.now().millisecondsSinceEpoch - last;
+    final due = age > _kPwRotateDays * 24 * 3600 * 1000;
+    if (stored.isEmpty || due) {
+      await prodeskSetPassword(prodeskGeneratePassword());
+    } else {
+      await _prodeskApplyAccessMode();
+    }
+  } catch (e) {
+    debugPrint('prodeskEnsurePassword: $e');
+  }
+}
+
+String prodeskGeneratePassword() {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  final r = Random.secure();
+  String pick(String s) => s[r.nextInt(s.length)];
+  final chars = <String>[
+    pick(upper),
+    pick(lower),
+    pick(digits),
+    ...List.generate(7, (_) => pick(upper + lower + digits)),
+  ]..shuffle(r);
+  return chars.join();
+}
+
+Future<void> _prodeskApplyAccessMode() async {
+  // Connections that know the password are accepted automatically, with full access.
+  await bind.mainSetOption(key: kOptionApproveMode, value: 'password');
+  await bind.mainSetOption(
+      key: kOptionVerificationMethod, value: kUsePermanentPassword);
+}
+
+/// Returns true when the password was applied.
+Future<bool> prodeskSetPassword(String pw) async {
+  final ok = await bind.mainSetPermanentPasswordWithResult(password: pw);
+  if (!ok) return false;
+  await bind.mainSetLocalOption(key: _kPwOption, value: pw);
+  await bind.mainSetLocalOption(
+      key: _kPwTimeOption,
+      value: DateTime.now().millisecondsSinceEpoch.toString());
+  await _prodeskApplyAccessMode();
+  return true;
+}
+
+String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
+
+/// Opens the About / Privacy page (an HTML file shipped inside the program).
+Future<void> prodeskOpenAbout() async {
+  try {
+    final html = await rootBundle.loadString('assets/prodesk_about.html');
+    final file =
+        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
+    await file.writeAsString(html);
+    await launchUrl(Uri.file(file.path));
+  } catch (e) {
+    debugPrint('prodeskOpenAbout: $e');
+    showToast('Səhifə açılmadı');
+  }
+}
+
+void prodeskCopy(String text) {
+  Clipboard.setData(ClipboardData(text: text));
+  showToast('Kopyalandı');
+}
+
+/// Dialog opened by the key icon: copy, generate or set the password.
+void showProDeskPasswordDialog() {
+  final custom = TextEditingController();
+  String message = '';
+  gFFI.dialogManager.show((setState, close, context) {
+    final pw = prodeskCurrentPassword();
+    Future<void> apply(String value) async {
+      final ok = await prodeskSetPassword(value);
+      setState(() {
+        message = ok ? 'Parol dəyişdirildi' : 'Parol dəyişdirilmədi';
+        if (ok) custom.clear();
+      });
+    }
+
+    return CustomAlertDialog(
+      title: Row(children: [
+        Icon(Icons.key, color: MyTheme.accent),
+        const Text('Parol').paddingOnly(left: 10),
+      ]),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 300, maxWidth: 320),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Expanded(
+                child: SelectableText(pw.isEmpty ? '—' : pw,
+                    style: const TextStyle(
+                        fontSize: 22, fontWeight: FontWeight.w600)),
+              ),
+              IconButton(
+                tooltip: 'Kopyala',
+                icon: const Icon(Icons.copy, size: 20),
+                onPressed: pw.isEmpty ? null : () => prodeskCopy(pw),
+              ),
+            ]),
+            const SizedBox(height: 4),
+            Text('Parol 7 gündən bir avtomatik dəyişir.',
+                style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('Yeni parol yarat'),
+              onPressed: () => apply(prodeskGeneratePassword()),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: custom,
+              decoration: const InputDecoration(
+                  labelText: 'Özüm yazım (min. 8: böyük, kiçik hərf, rəqəm)'),
+            ).workaroundFreezeLinuxMint(),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () {
+                final v = custom.text.trim();
+                final okRule = v.length >= 8 &&
+                    RegExp(r'[A-Z]').hasMatch(v) &&
+                    RegExp(r'[a-z]').hasMatch(v) &&
+                    RegExp(r'[0-9]').hasMatch(v);
+                if (!okRule) {
+                  setState(() => message =
+                      'Parol ən azı 8 simvol, böyük, kiçik hərf və rəqəm olmalıdır');
+                  return;
+                }
+                apply(v);
+              },
+              child: const Text('Yadda saxla'),
+            ),
+            if (message.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(message,
+                    style: TextStyle(color: MyTheme.accent, fontSize: 12)),
+              ),
+          ],
+        ),
+      ),
+      actions: [dialogButton('Bağla', onPressed: close, isOutline: true)],
+      onCancel: close,
+    );
+  });
+}
+
+class ProDeskHome extends StatefulWidget {
+  const ProDeskHome({Key? key}) : super(key: key);
+
+  @override
+  State<ProDeskHome> createState() => _ProDeskHomeState();
+}
+
+class _ProDeskHomeState extends State<ProDeskHome>
+    with SingleTickerProviderStateMixin {
+  final _idCtrl = TextEditingController();
+  final _focus = FocusNode();
+  late final AnimationController _anim;
+  String _prevText = '';
+  int _pwTick = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 900))
+      ..forward();
+    _idCtrl.addListener(_onIdChanged);
+    _focus.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final last = await bind.mainGetLastRemoteId();
+      if (last.isNotEmpty && _idCtrl.text.isEmpty && mounted) {
+        _idCtrl.text = formatID(last);
+      }
+      await prodeskEnsurePassword();
+      if (mounted) setState(() => _pwTick++);
+    });
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _idCtrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String get _cleanId => _idCtrl.text.replaceAll(' ', '');
+
+  void _onIdChanged() {
+    final text = _idCtrl.text;
+    final grew = text.length - _prevText.length;
+    _prevText = text;
+    setState(() {});
+    // A whole ID pasted at once connects immediately.
+    if (grew >= 6 && RegExp(r'^\d{6,10}$').hasMatch(_cleanId)) {
+      _connect();
+    }
+  }
+
+  void _connect() {
+    final id = _cleanId;
+    if (id.isEmpty) return;
+    connect(context, id);
+  }
+
+  List<Peer> get _suggestions {
+    final q = _cleanId.toLowerCase();
+    if (q.isEmpty || !_focus.hasFocus) return const [];
+    final out = gFFI.recentPeersModel.peers
+        .where((p) =>
+            p.id.replaceAll(' ', '').startsWith(q) ||
+            p.alias.toLowerCase().contains(q))
+        .where((p) => p.id != _cleanId)
+        .take(4)
+        .toList();
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = dark ? Colors.white : const Color(0xFF111111);
+    final card = dark ? const Color(0xFF1B1D23) : const Color(0xFFF2F3F6);
+    final border = dark ? const Color(0xFF2A2D36) : const Color(0xFFE0E2E8);
+    final muted = fg.withOpacity(0.55);
+
+    return Stack(children: [
+      // Large faint logo as the background picture (inverted automatically in light/dark).
+      Positioned.fill(
+        child: IgnorePointer(
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Opacity(
+              opacity: dark ? 0.06 : 0.05,
+              child: Image.asset('assets/prodesk_logo.png',
+                  width: 420, height: 420, color: fg),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: Column(children: [
+          FadeTransition(
+            opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOut),
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.85, end: 1).animate(
+                  CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
+              child: Image.asset('assets/prodesk_logo.png',
+                  width: 110, height: 110, color: fg),
+            ),
+          ),
+          const SizedBox(height: 6),
+          _connectRow(fg, card, border, muted),
+          ..._suggestionTiles(fg, card, border),
+          const SizedBox(height: 10),
+          _myCard(fg, card, border, muted),
+          const SizedBox(height: 8),
+          Expanded(child: PeerTabPage()),
+          InkWell(
+            onTap: prodeskOpenAbout,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Haqqında  ·  Məxfilik siyasəti',
+                  style: TextStyle(
+                      color: muted,
+                      fontSize: 11,
+                      decoration: TextDecoration.underline)),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _connectRow(Color fg, Color card, Color border, Color muted) {
+    return Row(children: [
+      Expanded(
+        child: TextField(
+          controller: _idCtrl,
+          focusNode: _focus,
+          keyboardType: TextInputType.text,
+          inputFormatters: [IDTextInputFormatter()],
+          onSubmitted: (_) => _connect(),
+          style: TextStyle(fontSize: 18, color: fg, letterSpacing: 1),
+          decoration: InputDecoration(
+            hintText: 'Uzaq ID',
+            hintStyle: TextStyle(color: muted, fontSize: 15),
+            filled: true,
+            fillColor: card,
+            isDense: true,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: border)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: border)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: MyTheme.accent, width: 1.5)),
+          ),
+        ).workaroundFreezeLinuxMint(),
+      ),
+      const SizedBox(width: 8),
+      SizedBox(
+        height: 46,
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+              backgroundColor: MyTheme.accent,
+              foregroundColor: Colors.white,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10))),
+          onPressed: _connect,
+          child: const Text('Qoşul',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        ),
+      ),
+    ]);
+  }
+
+  List<Widget> _suggestionTiles(Color fg, Color card, Color border) {
+    final list = _suggestions;
+    if (list.isEmpty) return const [];
+    return [
+      Container(
+        margin: const EdgeInsets.only(top: 4),
+        decoration: BoxDecoration(
+            color: card,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: border)),
+        child: Column(
+          children: list
+              .map((p) => InkWell(
+                    onTap: () {
+                      _idCtrl.text = formatID(p.id);
+                      _connect();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      child: Row(children: [
+                        Icon(Icons.history, size: 16, color: fg.withOpacity(0.5)),
+                        const SizedBox(width: 8),
+                        Text(formatID(p.id),
+                            style: TextStyle(color: fg, fontSize: 14)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(
+                                p.alias.isNotEmpty ? p.alias : p.hostname,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: fg.withOpacity(0.5), fontSize: 12))),
+                      ]),
+                    ),
+                  ))
+              .toList(),
+        ),
+      ),
+    ];
+  }
+
+  Widget _myCard(Color fg, Color card, Color border, Color muted) {
+    final model = gFFI.serverModel;
+    Widget line(String label, Widget value, List<Widget> actions) {
+      return Row(children: [
+        SizedBox(
+            width: 52,
+            child: Text(label, style: TextStyle(color: muted, fontSize: 13))),
+        Expanded(child: value),
+        ...actions,
+      ]);
+    }
+
+    Widget iconBtn(IconData icon, String tip, VoidCallback onTap) => InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: onTap,
+          child: Tooltip(
+            message: tip,
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Icon(icon, size: 18, color: fg.withOpacity(0.7)),
+            ),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+          color: card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: border)),
+      child: Column(children: [
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: model.serverId,
+          builder: (context, v, _) => line(
+              'ID',
+              Text(v.text.isEmpty ? '…' : v.text,
+                  style: TextStyle(
+                      color: fg,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 1)),
+              [
+                iconBtn(Icons.copy, 'Kopyala', () {
+                  if (v.text.isNotEmpty) prodeskCopy(v.text);
+                })
+              ]),
+        ),
+        const SizedBox(height: 2),
+        Builder(builder: (context) {
+          _pwTick; // rebuild after the password is prepared
+          final pw = prodeskCurrentPassword();
+          return line(
+              'Parol',
+              Text(pw.isEmpty ? '…' : pw,
+                  style: TextStyle(
+                      color: fg,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0.5)),
+              [
+                iconBtn(Icons.copy, 'Kopyala', () {
+                  if (pw.isNotEmpty) prodeskCopy(pw);
+                }),
+                iconBtn(Icons.refresh, 'Yeni parol', () async {
+                  final ok = await prodeskSetPassword(prodeskGeneratePassword());
+                  if (ok && mounted) setState(() => _pwTick++);
+                }),
+              ]);
+        }),
+      ]),
+    );
+  }
+}

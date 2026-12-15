@@ -1187,7 +1187,7 @@ fn process_software_update_check_response(bytes: Bytes) -> ResultType<()> {
 #[tokio::main(flavor = "current_thread")]
 #[allow(unreachable_code)]
 pub async fn do_check_software_update() -> hbb_common::ResultType<()> {
-    // A-Desk never self-updates: the A-SERVICE main app replaces this program.
+    // ProDesk never updates itself.
     return Ok(());
     let (request, url) =
         hbb_common::version_check_request(hbb_common::VER_TYPE_RUSTDESK_CLIENT.to_string());

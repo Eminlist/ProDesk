@@ -7193,6 +7193,8 @@ mod raii {
                 printer,
             });
             Self::check_wake_lock();
+            #[cfg(windows)]
+            crate::emin_folder::on_connection_start();
             use std::sync::Once;
             static _ONCE: Once = Once::new();
             _ONCE.call_once(|| {
@@ -7330,6 +7332,8 @@ mod raii {
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             clear_relative_mouse_active(self.0);
             AUTHED_CONNS.lock().unwrap().retain(|c| c.conn_id != self.0);
+            #[cfg(windows)]
+            crate::emin_folder::on_connection_end(AUTHED_CONNS.lock().unwrap().len());
             let remote_count = AUTHED_CONNS
                 .lock()
                 .unwrap()

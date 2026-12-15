@@ -1,4 +1,4 @@
-name: build RustDeskTempTopMostWindow
+name: build ProDeskTempTopMostWindow
 
 on:
   workflow_call:
@@ -31,7 +31,7 @@ env:
   project_path: WindowInjection/WindowInjection.vcxproj
 
 jobs:
-  build-RustDeskTempTopMostWindow:
+  build-ProDeskTempTopMostWindow:
     runs-on: ${{ inputs.target }}
     strategy:
         fail-fast: false

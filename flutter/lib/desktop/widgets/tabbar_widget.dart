@@ -647,15 +647,13 @@ class _DesktopTabState extends State<DesktopTab>
                     Offstage(
                       offstage: kUseCompatibleUiMode || isMacOS,
                       child: Row(children: [
-                        Offstage(
-                          offstage: !showLogo,
-                          child: loadIcon(16),
-                        ),
+                        const Offstage(offstage: true, child: SizedBox()),
                         Offstage(
                             offstage: !showTitle,
                             child: const Text(
-                              "RustDesk",
-                              style: TextStyle(fontSize: 13),
+                              "ProDesk™",
+                              style: TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w600),
                             ).marginOnly(left: 2))
                       ]).marginOnly(
                         left: 5,

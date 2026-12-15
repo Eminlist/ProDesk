@@ -2038,7 +2038,7 @@ pub fn is_installed() -> bool {
     std::fs::metadata(exe).is_ok()
 }
 
-// A-Desk: the first plain launch installs the program in the background and opens
+// ProDesk: the first plain launch installs the program in the background and opens
 // the installed copy; later launches of a portable copy hand over to the installed one.
 // Returns true when this process has nothing more to do.
 pub fn auto_install_or_launch_installed() -> bool {

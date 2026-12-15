@@ -58,7 +58,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
 
-      - name: Replace Flutter engine with the one RustDesk requires
+      - name: Replace Flutter engine with the one ProDesk requires
         run: |
           flutter doctor -v
           flutter precache --windows

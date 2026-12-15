@@ -16,6 +16,13 @@ RustDesk 1.5.5 source (AGPL-3.0, see LICENCE). The portable output is `A-Service
   `.github/workflows/a-desk-windows.yml` (manual) builds the exe; it signs only if the repository secrets
   `SIGN_PFX_BASE64` and `SIGN_PFX_PASSWORD` exist.
 
+- First launch on Windows installs the program in the background (UAC prompt once) into
+  `C:\Program Files\A-Service_Remote` and opens the installed copy
+  (`auto_install_or_launch_installed()` in `src/platform/windows.rs`, called from `src/core_main.rs`).
+  Later launches of a portable copy hand over to the installed one. If installation fails it runs portable.
+- Android: app id `app.protechtor.adesk`, name "A-SERVICE Remote", workflow `a-desk-android.yml` builds the signed
+  `A-Service_Remote_arm64.apk`. Signing key: repo secrets `ANDROID_*`; backup on Emin's PC in `.ssh\a-desk_android`.
+
 ## Server (Oracle Cloud, Frankfurt)
 - VM `a-desk`, Ubuntu 24.04, public IP 132.145.249.53 (ephemeral), user `ubuntu`.
 - Docker containers `a-desk-hbbs` and `a-desk-hbbr`, data in `/opt/a-desk`.

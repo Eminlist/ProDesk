@@ -48,6 +48,9 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip (missing on the runner image; flutter-action needs it)
+        run: choco install unzip --no-progress -y
+
       - name: Install flutter
         uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:

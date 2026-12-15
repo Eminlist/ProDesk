@@ -16,7 +16,7 @@ const GRACE: Duration = Duration::from_secs(30);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
 fn folder_path() -> Option<PathBuf> {
-    let desktop = directories_next::UserDirs::new()
+    let desktop = hbb_common::directories_next::UserDirs::new()
         .and_then(|u| u.desktop_dir().map(|d| d.to_path_buf()))
         .filter(|d| !d.to_string_lossy().to_lowercase().contains("systemprofile"))
         .or_else(|| crate::platform::get_active_user_home().map(|h| h.join("Desktop")))?;

@@ -2038,6 +2038,42 @@ pub fn is_installed() -> bool {
     std::fs::metadata(exe).is_ok()
 }
 
+// A-Desk: the first plain launch installs the program in the background and opens
+// the installed copy; later launches of a portable copy hand over to the installed one.
+// Returns true when this process has nothing more to do.
+pub fn auto_install_or_launch_installed() -> bool {
+    if config::is_disable_installation() {
+        return false;
+    }
+    let Ok(cur) = std::env::current_exe() else {
+        return false;
+    };
+    let (_, _, _, exe) = get_install_info();
+    let norm = |p: &std::path::Path| {
+        std::fs::canonicalize(p)
+            .unwrap_or_else(|_| p.to_path_buf())
+            .to_string_lossy()
+            .to_lowercase()
+    };
+    if is_installed() {
+        if norm(&cur) == norm(std::path::Path::new(&exe)) {
+            return false;
+        }
+        return std::process::Command::new(&exe).spawn().is_ok();
+    }
+    let options = get_silent_install_options(None);
+    match install_me(options, "".to_owned(), true, false) {
+        Ok(_) => {
+            allow_err!(std::process::Command::new(&exe).spawn());
+            true
+        }
+        Err(err) => {
+            log::error!("Automatic installation failed, running portable: {}", err);
+            false
+        }
+    }
+}
+
 pub fn get_reg(name: &str) -> String {
     let (subkey, _, _, _) = get_install_info();
     get_reg_of(&subkey, name)

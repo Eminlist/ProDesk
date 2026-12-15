@@ -228,6 +228,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
     super.dispose();
   }
 
+  bool get _isPhone => Platform.isAndroid || Platform.isIOS;
+
   String get _cleanId => _idCtrl.text.replaceAll(' ', '');
 
   void _onIdChanged() {
@@ -285,13 +287,14 @@ class _ProDeskHomeState extends State<ProDeskHome>
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
         child: Column(children: [
+          if (!(_isPhone && MediaQuery.of(context).viewInsets.bottom > 0))
           FadeTransition(
             opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOut),
             child: ScaleTransition(
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: 110, height: 110, color: fg),
+                  width: _isPhone ? 72 : 110, height: _isPhone ? 72 : 110, color: fg),
             ),
           ),
           const SizedBox(height: 6),

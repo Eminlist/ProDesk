@@ -12,6 +12,7 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 // ProDesk: compact main window (connect box, own ID and password, history and favorites).
 
@@ -77,6 +78,16 @@ String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
 Future<void> prodeskOpenAbout() async {
   try {
     final html = await rootBundle.loadString('assets/prodesk_about.html');
+    if (Platform.isAndroid || Platform.isIOS) {
+      // Phones: show the same HTML page inside the app.
+      final controller = WebViewController()..loadHtmlString(html);
+      await Navigator.of(globalKey.currentContext!).push(MaterialPageRoute(
+          builder: (_) => Scaffold(
+                appBar: AppBar(title: const Text('ProDesk™')),
+                body: WebViewWidget(controller: controller),
+              )));
+      return;
+    }
     final file =
         File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
     await file.writeAsString(html);
@@ -217,6 +228,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
     super.dispose();
   }
 
+  bool get _isPhone => Platform.isAndroid || Platform.isIOS;
+
   String get _cleanId => _idCtrl.text.replaceAll(' ', '');
 
   void _onIdChanged() {
@@ -274,13 +287,14 @@ class _ProDeskHomeState extends State<ProDeskHome>
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
         child: Column(children: [
+          if (!(_isPhone && MediaQuery.of(context).viewInsets.bottom > 0))
           FadeTransition(
             opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOut),
             child: ScaleTransition(
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: 110, height: 110, color: fg),
+                  width: _isPhone ? 72 : 110, height: _isPhone ? 72 : 110, color: fg),
             ),
           ),
           const SizedBox(height: 6),

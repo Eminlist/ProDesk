@@ -62,6 +62,6 @@ flutter/web/
 .worktrees/
 flutter/*.sh
 
-# A-Desk local files
+# ProDesk local files
 /ProDesk_x64.exe
 *.exe

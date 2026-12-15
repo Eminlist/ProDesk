@@ -125,7 +125,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         width: isIncomingOnly ? 280.0 : 200.0,
         decoration: const BoxDecoration(
           image: DecorationImage(
-            image: AssetImage('assets/a_desk_bg.jpg'),
+            image: AssetImage('assets/prodesk_bg.jpg'),
             fit: BoxFit.cover,
             colorFilter: ColorFilter.mode(Color(0x99000000), BlendMode.srcOver),
           ),

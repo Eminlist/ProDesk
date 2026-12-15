@@ -130,8 +130,16 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       value: gFFI.serverModel,
       child: Container(
         width: isIncomingOnly ? 280.0 : 200.0,
-        color: Theme.of(context).colorScheme.background,
-        child: Stack(
+        decoration: const BoxDecoration(
+          image: DecorationImage(
+            image: AssetImage('assets/a_desk_bg.jpg'),
+            fit: BoxFit.cover,
+            colorFilter: ColorFilter.mode(Color(0x99000000), BlendMode.srcOver),
+          ),
+        ),
+        child: Theme(
+          data: MyTheme.darkTheme,
+          child: Stack(
           children: [
             Column(
               children: [
@@ -173,6 +181,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ),
               )
           ],
+        ),
         ),
       ),
     );

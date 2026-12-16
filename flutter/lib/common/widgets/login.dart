@@ -1004,6 +1004,14 @@ Future<bool?> _openLoginDialog() async {
               userFocusNode: userFocusNode,
             ),
           thirdAuthWidget(),
+          // ProDesk: registration happens on the account server's web page.
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse('http://132.145.249.53:21114/_admin/'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: const Text('Qeydiyyat'),
+          ),
         ],
       ),
       onCancel: onDialogCancel,

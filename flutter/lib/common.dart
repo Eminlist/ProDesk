@@ -248,7 +248,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
-  static const Color grayBg = Color(0xFFF1F2F5);
+  static const Color grayBg = Color(0xFFFFFFFF);
   static const Color accent = Color(0xFF0071FF);
   static const Color accent50 = Color(0x770071FF);
   static const Color accent80 = Color(0xAA0071FF);
@@ -472,8 +472,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF0F1014),
-    dialogBackgroundColor: Color(0xFF15171C),
+    scaffoldBackgroundColor: Color(0xFF000000),
+    dialogBackgroundColor: Color(0xFF0B0B0B),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),

@@ -331,8 +331,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = dark ? Colors.white : const Color(0xFF111111);
-    final card = dark ? const Color(0xFF1B1D23) : const Color(0xFFF2F3F6);
-    final border = dark ? const Color(0xFF2A2D36) : const Color(0xFFE0E2E8);
+    final card = dark ? const Color(0xFF111111) : const Color(0xFFF4F4F4);
+    final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFDDDDDD);
     final muted = fg.withOpacity(0.55);
 
     return Stack(children: [

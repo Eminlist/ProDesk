@@ -240,9 +240,9 @@ Future<String?> prodeskCheckUpdate() async {
     if (name.isEmpty) return null;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
     final req = await client.getUrl(Uri.parse(
-        'https://api.github.com/repos/Eminlist/ProDesk/releases/tags/latest'));
+        'https://get.protechtor.app/api'));
     req.headers.set('User-Agent', 'ProDesk');
-    req.headers.set('Accept', 'application/vnd.github+json');
+    req.headers.set('Accept', 'application/json');
     final res = await req.close().timeout(const Duration(seconds: 12));
     if (res.statusCode != 200) return null;
     final body = await res.transform(utf8.decoder).join();
@@ -267,26 +267,26 @@ Future<String?> prodeskCheckUpdate() async {
 /// Applies an update: installed Windows silently reinstalls, Android downloads
 /// the APK and opens the install prompt, Portable starts a direct download.
 Future<void> prodeskApplyUpdate(String releaseUrl) async {
-  const base = 'https://github.com/Eminlist/ProDesk/releases/download/latest/';
+  const base = 'https://get.protechtor.app/';
   try {
     if (Platform.isWindows && bind.mainIsInstalled()) {
       showToast(pt('Yeniləmə yüklənir...'));
       final file = await _prodeskDownload(
-          base + 'ProDesk_Setup_install.exe', 'ProDesk_Setup_install.exe');
+          base + 'setup', 'ProDesk_Setup_install.exe');
       await Process.start(file.path, ['--silent-install'],
           mode: ProcessStartMode.detached);
       return;
     }
     if (Platform.isAndroid) {
       showToast(pt('Yeniləmə yüklənir...'));
-      final file = await _prodeskDownload(base + 'ProDesk_arm64.apk',
+      final file = await _prodeskDownload(base + 'apk',
           'ProDesk_arm64.apk',
           dir: (await getTemporaryDirectory()).path);
       await gFFI.invokeMethod('install_apk', file.path);
       return;
     }
     // Portable (and anything else): the browser downloads the file directly.
-    await launchUrl(Uri.parse(base + 'ProDesk_Portable.exe'),
+    await launchUrl(Uri.parse(base + 'portable'),
         mode: LaunchMode.externalApplication);
   } catch (e) {
     debugPrint('prodeskApplyUpdate: $e');

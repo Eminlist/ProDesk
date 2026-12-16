@@ -274,10 +274,6 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _idCtrl.addListener(_onIdChanged);
     _focus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final last = await bind.mainGetLastRemoteId();
-      if (last.isNotEmpty && _idCtrl.text.isEmpty && mounted) {
-        _idCtrl.text = formatID(last);
-      }
       await prodeskEnsurePassword();
       if (mounted) setState(() => _pwTick++);
       final upd = await prodeskCheckUpdate();
@@ -312,6 +308,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
     final id = _cleanId;
     if (id.isEmpty) return;
     connect(context, id);
+    // The ID is not kept in the box after connecting.
+    _idCtrl.clear();
   }
 
   List<Peer> get _suggestions {

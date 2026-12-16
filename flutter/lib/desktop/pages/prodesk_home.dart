@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -20,10 +21,84 @@ const _kPwOption = 'prodesk-password';
 const _kPwTimeOption = 'prodesk-password-time';
 const _kPwRotateDays = 7;
 
+const _kCssOption = 'prodesk-css';
+
+/// Reads Pro.css (next to the program) and applies the ID and password written
+/// in its "ID:" and "Parol:" lines. "XXXX" means "pick numbers for me": they
+/// are chosen once and written back into the file.
+Future<void> prodeskApplyCss() async {
+  if (!Platform.isWindows) return;
+  try {
+    final dir = Platform.environment['PRODESK_EXE_DIR'] ??
+        File(Platform.resolvedExecutable).parent.path;
+    final file = File('$dir${Platform.pathSeparator}Pro.css');
+    if (!await file.exists()) {
+      await file.writeAsString(
+          await rootBundle.loadString('assets/prodesk_pro_template.css'));
+    }
+    var text = await file.readAsString();
+    // Without write access "XXXX" could not be remembered, so it is ignored.
+    var canWrite = true;
+    try {
+      await file.writeAsString(text);
+    } catch (_) {
+      canWrite = false;
+    }
+    final idRe = RegExp(r'^([ \t]*ID[ \t]*:[ \t]*)(\S+)',
+        multiLine: true, caseSensitive: false);
+    final pwRe = RegExp(r'^([ \t]*Parol[ \t]*:[ \t]*)(\S+)',
+        multiLine: true, caseSensitive: false);
+    bool isX(String v) => v.toUpperCase().replaceAll('X', '').isEmpty;
+    String rand4() => (1000 + Random.secure().nextInt(9000)).toString();
+    var changed = false;
+
+    final idm = idRe.firstMatch(text);
+    if (idm != null) {
+      var v = idm.group(2)!;
+      final x = isX(v);
+      if (x && canWrite) v = rand4();
+      if (RegExp(r'^\d{4,10}$').hasMatch(v)) {
+        final cur = (await bind.mainGetMyId()).trim();
+        if (v == cur || await bind.mainProdeskSetId(id: v)) {
+          if (x) {
+            text = text.replaceFirst(idRe, '${idm.group(1)}$v');
+            changed = true;
+          }
+        }
+      }
+    }
+
+    var fixed = false;
+    final pwm = pwRe.firstMatch(text);
+    if (pwm != null) {
+      var v = pwm.group(2)!;
+      final x = isX(v);
+      if (x && canWrite) v = rand4();
+      if (v.length >= 4 && !isX(v)) {
+        if (v == prodeskCurrentPassword() || await prodeskSetPassword(v)) {
+          fixed = true;
+          if (x) {
+            text = text.replaceFirst(pwRe, '${pwm.group(1)}$v');
+            changed = true;
+          }
+        }
+      }
+    }
+    await bind.mainSetLocalOption(key: _kCssOption, value: fixed ? 'Y' : '');
+    if (changed && canWrite) await file.writeAsString(text);
+  } catch (e) {
+    debugPrint('prodeskApplyCss: $e');
+  }
+}
+
 /// Makes sure the permanent password exists, is not older than 7 days and that
 /// connections with it are accepted without a confirmation click.
 Future<void> prodeskEnsurePassword() async {
   try {
+    if (bind.mainGetLocalOption(key: _kCssOption) == 'Y') {
+      await _prodeskApplyAccessMode();
+      return;
+    }
     final stored = bind.mainGetLocalOption(key: _kPwOption);
     final last = int.tryParse(bind.mainGetLocalOption(key: _kPwTimeOption)) ?? 0;
     final age = DateTime.now().millisecondsSinceEpoch - last;
@@ -39,18 +114,8 @@ Future<void> prodeskEnsurePassword() async {
 }
 
 String prodeskGeneratePassword() {
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower = 'abcdefghijkmnopqrstuvwxyz';
-  const digits = '23456789';
   final r = Random.secure();
-  String pick(String s) => s[r.nextInt(s.length)];
-  final chars = <String>[
-    pick(upper),
-    pick(lower),
-    pick(digits),
-    ...List.generate(7, (_) => pick(upper + lower + digits)),
-  ]..shuffle(r);
-  return chars.join();
+  return (1000 + r.nextInt(9000)).toString();
 }
 
 Future<void> _prodeskApplyAccessMode() async {
@@ -75,9 +140,71 @@ Future<bool> prodeskSetPassword(String pw) async {
 String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
 
 /// Opens the About / Privacy page (an HTML file shipped inside the program).
-Future<void> prodeskOpenAbout() async {
+/// Checks the GitHub "latest" release. Returns the release page URL when a
+/// build newer than the running one is published, otherwise null.
+Future<String?> prodeskCheckUpdate() async {
   try {
-    final html = await rootBundle.loadString('assets/prodesk_about.html');
+    final name = Platform.isAndroid
+        ? 'ProDesk_arm64.apk'
+        : (Platform.isWindows ? 'ProDesk_Setup_install.exe' : '');
+    if (name.isEmpty) return null;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final req = await client.getUrl(Uri.parse(
+        'https://api.github.com/repos/Eminlist/ProDesk/releases/tags/latest'));
+    req.headers.set('User-Agent', 'ProDesk');
+    req.headers.set('Accept', 'application/vnd.github+json');
+    final res = await req.close().timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) return null;
+    final body = await res.transform(utf8.decoder).join();
+    client.close();
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    final assets = (json['assets'] as List).cast<Map<String, dynamic>>();
+    final asset = assets.firstWhere((a) => a['name'] == name, orElse: () => {});
+    if (asset.isEmpty) return null;
+    final published = DateTime.parse(asset['updated_at'] as String);
+    final built = DateTime.parse(
+        '${(await bind.mainGetBuildDate()).trim().replaceFirst(' ', 'T')}:00Z');
+    // A release uploaded long after this build was compiled is a newer build.
+    if (published.difference(built).inMinutes > 60) {
+      return json['html_url'] as String?;
+    }
+  } catch (e) {
+    debugPrint('prodeskCheckUpdate: $e');
+  }
+  return null;
+}
+
+/// Downloads the installer and starts it (installed Windows copies);
+/// everything else opens the release page.
+Future<void> prodeskApplyUpdate(String releaseUrl) async {
+  if (Platform.isWindows && bind.mainIsInstalled()) {
+    try {
+      showToast('Yeniləmə yüklənir...');
+      final client = HttpClient();
+      final req = await client.getUrl(Uri.parse(
+          'https://github.com/Eminlist/ProDesk/releases/download/latest/ProDesk_Setup_install.exe'));
+      final res = await req.close();
+      final file = File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_Setup_install.exe');
+      await res.pipe(file.openWrite());
+      client.close();
+      await Process.start(file.path, ['--silent-install'],
+          mode: ProcessStartMode.detached);
+      return;
+    } catch (e) {
+      debugPrint('prodeskApplyUpdate: $e');
+    }
+  }
+  await launchUrl(Uri.parse(releaseUrl));
+}
+
+Future<void> prodeskOpenAbout() => prodeskOpenPage('prodesk_about');
+
+Future<void> prodeskOpenLicense() => prodeskOpenPage('prodesk_license');
+
+Future<void> prodeskOpenPage(String name) async {
+  try {
+    final html = await rootBundle.loadString('assets/$name.html');
     if (Platform.isAndroid || Platform.isIOS) {
       // Phones: show the same HTML page inside the app.
       final controller = WebViewController()..loadHtmlString(html);
@@ -89,7 +216,7 @@ Future<void> prodeskOpenAbout() async {
       return;
     }
     final file =
-        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
+        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_$name.html');
     await file.writeAsString(html);
     await launchUrl(Uri.file(file.path));
   } catch (e) {
@@ -201,6 +328,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   late final AnimationController _anim;
   String _prevText = '';
   int _pwTick = 0;
+  String? _updateUrl;
 
   @override
   void initState() {
@@ -211,12 +339,17 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _idCtrl.addListener(_onIdChanged);
     _focus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final last = await bind.mainGetLastRemoteId();
-      if (last.isNotEmpty && _idCtrl.text.isEmpty && mounted) {
-        _idCtrl.text = formatID(last);
-      }
+      await prodeskApplyCss();
       await prodeskEnsurePassword();
       if (mounted) setState(() => _pwTick++);
+      final upd = await prodeskCheckUpdate();
+      if (upd != null && mounted) {
+        setState(() => _updateUrl = upd);
+        // Installed Windows copies update themselves without a click.
+        if (Platform.isWindows && bind.mainIsInstalled()) {
+          prodeskApplyUpdate(upd);
+        }
+      }
     });
   }
 
@@ -238,7 +371,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _prevText = text;
     setState(() {});
     // A whole ID pasted at once connects immediately.
-    if (grew >= 6 && RegExp(r'^\d{6,10}$').hasMatch(_cleanId)) {
+    if (grew >= 4 && RegExp(r'^\d{4,10}$').hasMatch(_cleanId)) {
       _connect();
     }
   }
@@ -247,6 +380,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
     final id = _cleanId;
     if (id.isEmpty) return;
     connect(context, id);
+    // The ID is not kept in the box after connecting.
+    _idCtrl.clear();
   }
 
   List<Peer> get _suggestions {
@@ -266,8 +401,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final fg = dark ? Colors.white : const Color(0xFF111111);
-    final card = dark ? const Color(0xFF1B1D23) : const Color(0xFFF2F3F6);
-    final border = dark ? const Color(0xFF2A2D36) : const Color(0xFFE0E2E8);
+    final card = dark ? const Color(0xFF111111) : const Color(0xFFF4F4F4);
+    final border = dark ? const Color(0xFF2A2A2A) : const Color(0xFFDDDDDD);
     final muted = fg.withOpacity(0.55);
 
     return Stack(children: [
@@ -294,27 +429,49 @@ class _ProDeskHomeState extends State<ProDeskHome>
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: _isPhone ? 72 : 110, height: _isPhone ? 72 : 110, color: fg),
+                  width: _isPhone ? 100 : 170, height: _isPhone ? 100 : 170, color: fg),
             ),
           ),
           const SizedBox(height: 6),
+          if (_updateUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => prodeskApplyUpdate(_updateUrl!),
+                  icon: const Icon(Icons.system_update_alt, size: 18),
+                  label: const Text('Yeni versiya var, yenilə'),
+                ),
+              ),
+            ),
           _connectRow(fg, card, border, muted),
           ..._suggestionTiles(fg, card, border),
           const SizedBox(height: 10),
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
           Expanded(child: PeerTabPage()),
-          InkWell(
-            onTap: prodeskOpenAbout,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('Haqqında  ·  Məxfilik siyasəti',
-                  style: TextStyle(
-                      color: muted,
-                      fontSize: 11,
-                      decoration: TextDecoration.underline)),
-            ),
-          ),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final e in [
+              ['Haqqında', prodeskOpenAbout],
+              ['Məxfilik siyasəti', prodeskOpenAbout],
+              ['Lisenziya müqaviləsi', prodeskOpenLicense],
+            ].asMap().entries) ...[
+              if (e.key > 0)
+                Text('  ·  ', style: TextStyle(color: muted, fontSize: 11)),
+              InkWell(
+                onTap: e.value[1] as VoidCallback,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(e.value[0] as String,
+                      style: TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                          decoration: TextDecoration.underline)),
+                ),
+              ),
+            ],
+          ]),
         ]),
       ),
     ]);

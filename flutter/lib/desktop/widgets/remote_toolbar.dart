@@ -851,6 +851,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
             'Y') {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
     }
+    toolbarItems.add(_PrivacyQuickMenu(id: widget.id, ffi: widget.ffi));
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
     if (!isWeb) {
       toolbarItems.add(_VoiceCallMenu(id: widget.id, ffi: widget.ffi));
@@ -2974,6 +2975,38 @@ class _VoiceCallMenu extends StatelessWidget {
       color: _ToolbarTheme.redColor,
       hoverColor: _ToolbarTheme.hoverRedColor,
     );
+  }
+}
+
+class _PrivacyQuickMenu extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _PrivacyQuickMenu({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final state = PrivacyModeState.find(id);
+    return Obx(() {
+      final menus = toolbarPrivacyMode(state, context, id, ffi);
+      if (menus.isEmpty) return Offstage();
+      final on = state.isNotEmpty;
+      // The first entry is the default privacy-mode implementation.
+      final target = on
+          ? menus.firstWhere((m) => m.value, orElse: () => menus.first)
+          : menus.first;
+      return _IconMenuButton(
+        icon: Icon(on ? Icons.shield : Icons.shield_outlined,
+            color: Colors.white, size: _ToolbarTheme.buttonSize - 8),
+        tooltip: 'Privacy mode',
+        onPressed: target.onChanged == null
+            ? null
+            : () => target.onChanged!(!target.value),
+        color: on ? _ToolbarTheme.redColor : _ToolbarTheme.blueColor,
+        hoverColor:
+            on ? _ToolbarTheme.hoverRedColor : _ToolbarTheme.hoverBlueColor,
+      );
+    });
   }
 }
 

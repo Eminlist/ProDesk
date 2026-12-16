@@ -280,7 +280,7 @@ pub fn translate_locale(name: String, locale: &str) -> String {
                 && name != "powered_by_me"
             {
                 // ProDesk: the visible brand is always "ProDesk" (APP_NAME stays internal).
-                s = s.replace("RustDesk", "ProDesk");
+                s = s.replace("RustDesk", "ProDesk™");
             }
         }
         s

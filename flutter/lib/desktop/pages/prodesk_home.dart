@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:path_provider/path_provider.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -263,32 +264,62 @@ Future<String?> prodeskCheckUpdate() async {
   return null;
 }
 
-/// Downloads the installer and starts it (installed Windows copies);
-/// everything else opens the release page.
+/// Applies an update: installed Windows silently reinstalls, Android downloads
+/// the APK and opens the install prompt, Portable starts a direct download.
 Future<void> prodeskApplyUpdate(String releaseUrl) async {
-  if (Platform.isWindows && bind.mainIsInstalled()) {
-    try {
+  const base = 'https://github.com/Eminlist/ProDesk/releases/download/latest/';
+  try {
+    if (Platform.isWindows && bind.mainIsInstalled()) {
       showToast(pt('Yeniləmə yüklənir...'));
-      final client = HttpClient();
-      final req = await client.getUrl(Uri.parse(
-          'https://github.com/Eminlist/ProDesk/releases/download/latest/ProDesk_Setup_install.exe'));
-      final res = await req.close();
-      final file = File(
-          '${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_Setup_install.exe');
-      await res.pipe(file.openWrite());
-      client.close();
+      final file = await _prodeskDownload(
+          base + 'ProDesk_Setup_install.exe', 'ProDesk_Setup_install.exe');
       await Process.start(file.path, ['--silent-install'],
           mode: ProcessStartMode.detached);
       return;
-    } catch (e) {
-      debugPrint('prodeskApplyUpdate: $e');
     }
+    if (Platform.isAndroid) {
+      showToast(pt('Yeniləmə yüklənir...'));
+      final file = await _prodeskDownload(base + 'ProDesk_arm64.apk',
+          'ProDesk_arm64.apk',
+          dir: (await getTemporaryDirectory()).path);
+      await gFFI.invokeMethod('install_apk', file.path);
+      return;
+    }
+    // Portable (and anything else): the browser downloads the file directly.
+    await launchUrl(Uri.parse(base + 'ProDesk_Portable.exe'),
+        mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('prodeskApplyUpdate: $e');
+    await launchUrl(Uri.parse(releaseUrl));
   }
-  await launchUrl(Uri.parse(releaseUrl));
 }
 
+Future<File> _prodeskDownload(String url, String name, {String? dir}) async {
+  final client = HttpClient();
+  final req = await client.getUrl(Uri.parse(url));
+  final res = await req.close();
+  if (res.statusCode != 200) throw 'download ${res.statusCode}';
+  final file = File('${dir ?? Directory.systemTemp.path}${Platform.pathSeparator}$name');
+  await res.pipe(file.openWrite());
+  client.close();
+  return file;
+}
+
+/// Settings button: checks now and updates, or says the version is current.
+Future<void> prodeskManualUpdate() async {
+  showToast(pt('Yoxlanılır...'));
+  final upd = await prodeskCheckUpdate();
+  if (upd == null) {
+    showToast(pt('Ən son versiya quraşdırılıb'));
+  } else {
+    await prodeskApplyUpdate(upd);
+  }
+}
 
 const _kPt = <String, List<String>>{
+  'Yoxlanılır...': ['Проверка...', 'Kontrol ediliyor...', 'Checking...'],
+  'Ən son versiya quraşdırılıb': ['Установлена последняя версия', 'En son sürüm yüklü', 'You have the latest version'],
+  'Yeniləməni yoxla': ['Проверить обновление', 'Güncellemeyi denetle', 'Check for updates'],
   'Uzaq ID': ['Удалённый ID', 'Uzak ID', 'Remote ID'],
   'Qoşul': ['Подключиться', 'Bağlan', 'Connect'],
   'Parol': ['Пароль', 'Parola', 'Password'],
@@ -483,8 +514,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
       final upd = await prodeskCheckUpdate();
       if (upd != null && mounted) {
         setState(() => _updateUrl = upd);
-        // Installed Windows copies update themselves without a click.
-        if (Platform.isWindows && bind.mainIsInstalled()) {
+        // Installed Windows copies and Android update themselves without a click.
+        if ((Platform.isWindows && bind.mainIsInstalled()) || Platform.isAndroid) {
           prodeskApplyUpdate(upd);
         }
       }

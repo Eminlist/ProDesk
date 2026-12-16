@@ -317,6 +317,9 @@ Future<void> prodeskManualUpdate() async {
 }
 
 const _kPt = <String, List<String>>{
+  'Yeni versiya var. Yükləyim?': ['Есть новая версия. Скачать?', 'Yeni sürüm var. İndirelim mi?', 'A new version is available. Download it?'],
+  'Sonra': ['Позже', 'Sonra', 'Later'],
+  'Bəli': ['Да', 'Evet', 'Yes'],
   'Yoxlanılır...': ['Проверка...', 'Kontrol ediliyor...', 'Checking...'],
   'Ən son versiya quraşdırılıb': ['Установлена последняя версия', 'En son sürüm yüklü', 'You have the latest version'],
   'Yeniləməni yoxla': ['Проверить обновление', 'Güncellemeyi denetle', 'Check for updates'],
@@ -517,6 +520,19 @@ class _ProDeskHomeState extends State<ProDeskHome>
         // Installed Windows copies and Android update themselves without a click.
         if ((Platform.isWindows && bind.mainIsInstalled()) || Platform.isAndroid) {
           prodeskApplyUpdate(upd);
+        } else if (Platform.isWindows && mounted) {
+          // Portable: ask first, then open the direct download.
+          gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
+                title: const Text('ProDesk™'),
+                content: Text(pt('Yeni versiya var. Yükləyim?')),
+                actions: [
+                  dialogButton(pt('Sonra'), onPressed: close, isOutline: true),
+                  dialogButton(pt('Bəli'), onPressed: () {
+                    close();
+                    prodeskApplyUpdate(upd);
+                  }),
+                ],
+              ));
         }
       }
     });

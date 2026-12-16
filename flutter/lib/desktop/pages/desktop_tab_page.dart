@@ -53,17 +53,16 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
         page: DesktopHomePage(
           key: const ValueKey(kTabLabelHomePage),
         )));
-    if (bind.isIncomingOnly()) {
-      tabController.onSelected = (key) {
-        if (key == kTabLabelHomePage) {
-          windowManager.setSize(getIncomingOnlyHomeSize());
-          setResizable(false);
-        } else {
-          windowManager.setSize(getIncomingOnlySettingsSize());
-          setResizable(true);
-        }
-      };
-    }
+    // Home stays a small neat window; Settings opens in a larger one.
+    tabController.onSelected = (key) {
+      if (key == kTabLabelHomePage) {
+        windowManager.setMinimumSize(const Size(340, 480));
+        windowManager.setSize(const Size(370, 540));
+      } else {
+        windowManager.setMinimumSize(const Size(340, 480));
+        windowManager.setSize(const Size(820, 620));
+      }
+    };
   }
 
   @override

@@ -75,9 +75,13 @@ Future<bool> prodeskSetPassword(String pw) async {
 String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
 
 /// Opens the About / Privacy page (an HTML file shipped inside the program).
-Future<void> prodeskOpenAbout() async {
+Future<void> prodeskOpenAbout() => prodeskOpenPage('prodesk_about');
+
+Future<void> prodeskOpenLicense() => prodeskOpenPage('prodesk_license');
+
+Future<void> prodeskOpenPage(String name) async {
   try {
-    final html = await rootBundle.loadString('assets/prodesk_about.html');
+    final html = await rootBundle.loadString('assets/$name.html');
     if (Platform.isAndroid || Platform.isIOS) {
       // Phones: show the same HTML page inside the app.
       final controller = WebViewController()..loadHtmlString(html);
@@ -89,7 +93,7 @@ Future<void> prodeskOpenAbout() async {
       return;
     }
     final file =
-        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_about.html');
+        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_$name.html');
     await file.writeAsString(html);
     await launchUrl(Uri.file(file.path));
   } catch (e) {
@@ -294,7 +298,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: _isPhone ? 72 : 110, height: _isPhone ? 72 : 110, color: fg),
+                  width: _isPhone ? 100 : 170, height: _isPhone ? 100 : 170, color: fg),
             ),
           ),
           const SizedBox(height: 6),
@@ -304,17 +308,27 @@ class _ProDeskHomeState extends State<ProDeskHome>
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
           Expanded(child: PeerTabPage()),
-          InkWell(
-            onTap: prodeskOpenAbout,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('Haqqında  ·  Məxfilik siyasəti',
-                  style: TextStyle(
-                      color: muted,
-                      fontSize: 11,
-                      decoration: TextDecoration.underline)),
-            ),
-          ),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (final e in [
+              ['Haqqında', prodeskOpenAbout],
+              ['Məxfilik siyasəti', prodeskOpenAbout],
+              ['Lisenziya müqaviləsi', prodeskOpenLicense],
+            ].asMap().entries) ...[
+              if (e.key > 0)
+                Text('  ·  ', style: TextStyle(color: muted, fontSize: 11)),
+              InkWell(
+                onTap: e.value[1] as VoidCallback,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(e.value[0] as String,
+                      style: TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                          decoration: TextDecoration.underline)),
+                ),
+              ),
+            ],
+          ]),
         ]),
       ),
     ]);

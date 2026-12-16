@@ -29,8 +29,20 @@ const _kCssOption = 'prodesk-css';
 Future<void> prodeskApplyCss() async {
   if (!Platform.isWindows) return;
   try {
-    final dir = Platform.environment['PRODESK_EXE_DIR'] ??
-        File(Platform.resolvedExecutable).parent.path;
+    // Pro.css lives next to the file the user started (Setup/Portable). The
+    // installed copy has no such hint, so the folder is remembered once.
+    var dir = Platform.environment['PRODESK_EXE_DIR'] ?? '';
+    if (dir.isNotEmpty) {
+      await bind.mainSetLocalOption(key: 'prodesk-css-dir', value: dir);
+    } else {
+      final saved = bind.mainGetLocalOption(key: 'prodesk-css-dir');
+      if (saved.isNotEmpty &&
+          await File('$saved${Platform.pathSeparator}Pro.css').exists()) {
+        dir = saved;
+      } else {
+        dir = File(Platform.resolvedExecutable).parent.path;
+      }
+    }
     final file = File('$dir${Platform.pathSeparator}Pro.css');
     if (!await file.exists()) {
       await file.writeAsString(

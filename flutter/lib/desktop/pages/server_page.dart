@@ -1077,7 +1077,7 @@ class _CmControlPanel extends StatelessWidget {
         bind.mainGetBuildinOption(
                 key: kOptionHideElevateButtonInAcceptWindow) !=
             'Y';
-    final showAccept = model.approveMode != 'password';
+    final showAccept = true;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [

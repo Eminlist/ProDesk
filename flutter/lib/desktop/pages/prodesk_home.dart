@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -75,6 +76,63 @@ Future<bool> prodeskSetPassword(String pw) async {
 String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
 
 /// Opens the About / Privacy page (an HTML file shipped inside the program).
+/// Checks the GitHub "latest" release. Returns the release page URL when a
+/// build newer than the running one is published, otherwise null.
+Future<String?> prodeskCheckUpdate() async {
+  try {
+    final name = Platform.isAndroid
+        ? 'ProDesk_arm64.apk'
+        : (Platform.isWindows ? 'ProDesk_Setup_install.exe' : '');
+    if (name.isEmpty) return null;
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 8);
+    final req = await client.getUrl(Uri.parse(
+        'https://api.github.com/repos/Eminlist/ProDesk/releases/tags/latest'));
+    req.headers.set('User-Agent', 'ProDesk');
+    req.headers.set('Accept', 'application/vnd.github+json');
+    final res = await req.close().timeout(const Duration(seconds: 12));
+    if (res.statusCode != 200) return null;
+    final body = await res.transform(utf8.decoder).join();
+    client.close();
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    final assets = (json['assets'] as List).cast<Map<String, dynamic>>();
+    final asset = assets.firstWhere((a) => a['name'] == name, orElse: () => {});
+    if (asset.isEmpty) return null;
+    final published = DateTime.parse(asset['updated_at'] as String);
+    final built = DateTime.parse(
+        '${(await bind.mainGetBuildDate()).trim().replaceFirst(' ', 'T')}:00Z');
+    // A release uploaded long after this build was compiled is a newer build.
+    if (published.difference(built).inMinutes > 60) {
+      return json['html_url'] as String?;
+    }
+  } catch (e) {
+    debugPrint('prodeskCheckUpdate: $e');
+  }
+  return null;
+}
+
+/// Downloads the installer and starts it (installed Windows copies);
+/// everything else opens the release page.
+Future<void> prodeskApplyUpdate(String releaseUrl) async {
+  if (Platform.isWindows && bind.mainIsInstalled()) {
+    try {
+      showToast('Yeniləmə yüklənir...');
+      final client = HttpClient();
+      final req = await client.getUrl(Uri.parse(
+          'https://github.com/Eminlist/ProDesk/releases/download/latest/ProDesk_Setup_install.exe'));
+      final res = await req.close();
+      final file = File(
+          '${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_Setup_install.exe');
+      await res.pipe(file.openWrite());
+      client.close();
+      await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      return;
+    } catch (e) {
+      debugPrint('prodeskApplyUpdate: $e');
+    }
+  }
+  await launchUrl(Uri.parse(releaseUrl));
+}
+
 Future<void> prodeskOpenAbout() => prodeskOpenPage('prodesk_about');
 
 Future<void> prodeskOpenLicense() => prodeskOpenPage('prodesk_license');
@@ -205,6 +263,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   late final AnimationController _anim;
   String _prevText = '';
   int _pwTick = 0;
+  String? _updateUrl;
 
   @override
   void initState() {
@@ -221,6 +280,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
       }
       await prodeskEnsurePassword();
       if (mounted) setState(() => _pwTick++);
+      final upd = await prodeskCheckUpdate();
+      if (upd != null && mounted) setState(() => _updateUrl = upd);
     });
   }
 
@@ -302,6 +363,18 @@ class _ProDeskHomeState extends State<ProDeskHome>
             ),
           ),
           const SizedBox(height: 6),
+          if (_updateUrl != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => prodeskApplyUpdate(_updateUrl!),
+                  icon: const Icon(Icons.system_update_alt, size: 18),
+                  label: const Text('Yeni versiya var, yenilə'),
+                ),
+              ),
+            ),
           _connectRow(fg, card, border, muted),
           ..._suggestionTiles(fg, card, border),
           const SizedBox(height: 10),

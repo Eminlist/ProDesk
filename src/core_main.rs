@@ -45,7 +45,11 @@ fn finish_macos_update(result: hbb_common::ResultType<()>) -> Option<CoreMainAct
 pub fn core_main() -> Option<CoreMainAction> {
     // ProDesk portable: a plain start wipes the temp settings of the previous run.
     #[cfg(windows)]
-    if config::is_portable_run() && std::env::args().count() == 1 {
+    if config::is_portable_run()
+        && std::env::args().count() == 1
+        && std::env::var_os("PRODESK_PORTABLE_FRESH").is_some()
+    {
+        std::env::remove_var("PRODESK_PORTABLE_FRESH");
         let mut dir = std::env::temp_dir();
         dir.push("ProDesk_Portable");
         let _ = std::fs::remove_dir_all(dir);

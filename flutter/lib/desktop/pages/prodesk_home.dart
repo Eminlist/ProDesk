@@ -50,14 +50,16 @@ Future<void> prodeskApplyCss() async {
         multiLine: true, caseSensitive: false);
     bool isX(String v) => v.toUpperCase().replaceAll('X', '').isEmpty;
     String rand4() => (1000 + Random.secure().nextInt(9000)).toString();
+    String rand6() => (100000 + Random.secure().nextInt(900000)).toString();
     var changed = false;
 
     final idm = idRe.firstMatch(text);
     if (idm != null) {
       var v = idm.group(2)!;
-      final x = isX(v);
-      if (x && canWrite) v = rand4();
-      if (RegExp(r'^\d{4,10}$').hasMatch(v)) {
+      // Old 4-digit IDs are refused by the server, so they are replaced too.
+      final x = isX(v) || RegExp(r'^\d{1,5}$').hasMatch(v);
+      if (x && canWrite) v = rand6();
+      if (RegExp(r'^\d{6,10}$').hasMatch(v)) {
         final cur = (await bind.mainGetMyId()).trim();
         if (v == cur || await bind.mainProdeskSetId(id: v)) {
           if (x) {
@@ -123,6 +125,20 @@ Future<void> _prodeskApplyAccessMode() async {
   await bind.mainSetOption(key: kOptionApproveMode, value: 'password');
   await bind.mainSetOption(
       key: kOptionVerificationMethod, value: kUsePermanentPassword);
+  // Everyone who connects gets full access.
+  for (final k in [
+    kOptionEnableKeyboard,
+    kOptionEnableClipboard,
+    kOptionEnableFileTransfer,
+    kOptionEnableAudio,
+    kOptionEnableCamera,
+    kOptionEnableTerminal,
+    kOptionEnableTunnel,
+    kOptionEnableRemoteRestart,
+    kOptionEnableBlockInput,
+  ]) {
+    await bind.mainSetOption(key: k, value: 'Y');
+  }
 }
 
 /// Returns true when the password was applied.
@@ -450,7 +466,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
           const SizedBox(height: 10),
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
-          Expanded(child: PeerTabPage()),
+          Expanded(child: ClipRect(child: PeerTabPage())),
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final e in [
               ['Haqqında', prodeskOpenAbout],

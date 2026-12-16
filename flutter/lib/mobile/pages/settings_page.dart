@@ -1067,6 +1067,10 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 ),
                 leading: Icon(Icons.info)),
             SettingsTile(
+                onPressed: (context) => prodeskManualUpdate(),
+                title: Text(pt('Yeniləməni yoxla')),
+                leading: Icon(Icons.system_update_alt)),
+            SettingsTile(
                 title: Text(translate("Build Date")),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),

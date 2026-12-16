@@ -347,6 +347,28 @@ class MainActivity : FlutterActivity() {
                         result.success(false)
                     }
                 }
+                "install_apk" -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                            !packageManager.canRequestPackageInstalls()) {
+                            startActivity(Intent(
+                                android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")))
+                            result.success(false)
+                        } else {
+                            val apk = File(call.arguments as String)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                this, "$packageName.prodesk.fileprovider", apk)
+                            val i = Intent(Intent.ACTION_VIEW)
+                            i.setDataAndType(uri, "application/vnd.android.package-archive")
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(i)
+                            result.success(true)
+                        }
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
                 "check_service" -> {
                     Companion.flutterMethodChannel?.invokeMethod(
                         "on_state_changed",

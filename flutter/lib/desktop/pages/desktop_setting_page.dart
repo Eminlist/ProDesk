@@ -2649,6 +2649,10 @@ class _AboutState extends State<_About> {
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
                       .marginSymmetric(vertical: 4.0)),
+              TextButton.icon(
+                  onPressed: prodeskManualUpdate,
+                  icon: const Icon(Icons.system_update_alt, size: 18),
+                  label: Text(pt('Yeniləməni yoxla'))),
               SelectionArea(
                   child: Text('${translate('Build Date')}: $buildDate')
                       .marginSymmetric(vertical: 4.0)),

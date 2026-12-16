@@ -37,8 +37,8 @@ class PeerTabModel with ChangeNotifier {
     IconFont.addressBook,
     IconFont.deviceGroupFill,
   ];
-  // ProDesk: only recent sessions and favorites.
-  List<bool> isEnabled = List.from([true, true, false, false, false]);
+  // ProDesk: recent sessions, favorites and the account's address book.
+  List<bool> isEnabled = List.from([true, true, false, true, false]);
   final List<bool> _isVisible = List.filled(maxTabCount, true, growable: false);
   List<bool> get isVisibleEnabled => () {
         final list = _isVisible.toList();

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/common/widgets/peer_tab_page.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
@@ -479,8 +480,19 @@ class _ProDeskHomeState extends State<ProDeskHome>
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
           Expanded(child: ClipRect(child: PeerTabPage())),
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Obx(() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final e in [
+              [
+                gFFI.userModel.userName.value.isEmpty ? 'Hesab' : 'Çıxış',
+                () => gFFI.userModel.userName.value.isEmpty
+                    ? loginDialog()
+                    : logOutConfirmDialog()
+              ],
+              [
+                'Qeydiyyat',
+                () => launchUrl(Uri.parse('http://132.145.249.53:21114/_admin/'),
+                    mode: LaunchMode.externalApplication)
+              ],
               ['Haqqında', prodeskOpenAbout],
               ['Məxfilik siyasəti', prodeskOpenAbout],
               ['Lisenziya müqaviləsi', prodeskOpenLicense],
@@ -499,7 +511,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
                 ),
               ),
             ],
-          ]),
+          ])),
         ]),
       ),
     ]);

@@ -34,6 +34,11 @@ class ServerModel with ChangeNotifier {
   bool _clipboardOk = false;
   bool _showElevation = false;
   bool hideCm = false;
+  bool proBadge = false;
+  void setProBadge(bool v) {
+    proBadge = v;
+    notifyListeners();
+  }
   int _connectStatus = 0; // Rendezvous Server status
   String _verificationMethod = "";
   String _temporaryPasswordLength = "";
@@ -591,7 +596,13 @@ class ServerModel with ChangeNotifier {
     // Only do the hidden task when on Desktop.
     if (client.authorized && isDesktop) {
       cmHiddenTimer = Timer(const Duration(seconds: 3), () {
-        if (!hideCm) windowManager.minimize();
+        if (!hideCm) {
+          if (isWindows) {
+            showProDeskBadge();
+          } else {
+            windowManager.minimize();
+          }
+        }
         cmHiddenTimer = null;
       });
     }

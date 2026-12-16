@@ -183,6 +183,17 @@ class ConnectionManagerState extends State<ConnectionManager>
       }
     }
 
+    if (serverModel.proBadge) {
+      return Container(
+        color: const Color(0xFF111111),
+        alignment: Alignment.center,
+        child: const Text(
+          'ProDesk™',
+          style: TextStyle(
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+        ),
+      );
+    }
     return serverModel.clients.isEmpty
         ? Column(
             children: [

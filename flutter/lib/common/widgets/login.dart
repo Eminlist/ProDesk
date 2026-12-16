@@ -746,7 +746,9 @@ Future<bool?> _openLoginDialog() async {
   fetchLoginOptions() async {
     loginOptionsInProgress.value = true;
     try {
-      loginOptions.value = await UserModel.queryOidcLoginOptions();
+      // ProDesk: browser (web auth) login is not offered, only username + password.
+      await UserModel.queryOidcLoginOptions();
+      loginOptions.value = [];
       loginOptionsError.value = null;
     } catch (e) {
       debugPrint("queryOidcLoginOptions failed: $e");

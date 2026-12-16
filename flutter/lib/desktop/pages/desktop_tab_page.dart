@@ -40,6 +40,7 @@ class DesktopTabPage extends StatefulWidget {
 
 class _DesktopTabPageState extends State<DesktopTabPage> {
   final tabController = DesktopTabController(tabType: DesktopTabType.main);
+  bool _bigWindow = false;
 
   _DesktopTabPageState() {
     RemoteCountState.init();
@@ -54,6 +55,15 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
           key: const ValueKey(kTabLabelHomePage),
         )));
     // Home stays a small neat window; Settings opens in a larger one.
+    // Also resize when a tab is opened (add() does not call onSelected).
+    tabController.state.listen((s) {
+      if (s.tabs.isEmpty) return;
+      final big = s.tabs[s.selected].key != kTabLabelHomePage;
+      if (big == _bigWindow) return;
+      _bigWindow = big;
+      windowManager.setMinimumSize(const Size(380, 460));
+      windowManager.setSize(big ? const Size(820, 620) : const Size(380, 460));
+    });
     tabController.onSelected = (key) {
       if (key == kTabLabelHomePage) {
         windowManager.setMinimumSize(const Size(380, 460));

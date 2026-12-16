@@ -1225,7 +1225,7 @@ impl Config {
     fn get_auto_id() -> Option<String> {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
-            return Some(rand::thread_rng().gen_range(1_000..10_000).to_string());
+            return Some(rand::thread_rng().gen_range(100_000..1_000_000).to_string());
         }
 
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1236,8 +1236,8 @@ impl Config {
                     id = (id << 8) | (*x as u32);
                 }
                 id &= 0x1FFFFFFF;
-                // ProDesk: short 4-digit IDs.
-                let id = 1_000 + id % 9_000;
+                // ProDesk: 6-digit IDs (the server rejects shorter ones).
+                let id = 100_000 + id % 900_000;
                 log::info!("Generated id {}", id);
                 Some(id.to_string())
             } else {
@@ -1376,7 +1376,8 @@ impl Config {
 
     pub fn get_id() -> String {
         let mut id = CONFIG.read().unwrap().id.clone();
-        if id.is_empty() {
+        // ProDesk: the server rejects IDs shorter than 6 characters, so replace old short ones.
+        if id.is_empty() || id.len() < 6 {
             if let Some(tmp) = Config::gen_id() {
                 id = tmp;
                 Config::set_id(&id);
@@ -1468,7 +1469,7 @@ impl Config {
         // to-do: how about if one ip register a lot of ids?
         let id = Self::get_id();
         let mut rng = rand::thread_rng();
-        let new_id = rng.gen_range(1_000..10_000).to_string();
+        let new_id = rng.gen_range(100_000..1_000_000).to_string();
         Config::set_id(&new_id);
         log::info!("id updated from {} to {}", id, new_id);
     }

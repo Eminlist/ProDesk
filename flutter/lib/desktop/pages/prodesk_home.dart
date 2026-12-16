@@ -124,7 +124,8 @@ Future<void> prodeskApplyUpdate(String releaseUrl) async {
           '${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_Setup_install.exe');
       await res.pipe(file.openWrite());
       client.close();
-      await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      await Process.start(file.path, ['--silent-install'],
+          mode: ProcessStartMode.detached);
       return;
     } catch (e) {
       debugPrint('prodeskApplyUpdate: $e');
@@ -277,7 +278,13 @@ class _ProDeskHomeState extends State<ProDeskHome>
       await prodeskEnsurePassword();
       if (mounted) setState(() => _pwTick++);
       final upd = await prodeskCheckUpdate();
-      if (upd != null && mounted) setState(() => _updateUrl = upd);
+      if (upd != null && mounted) {
+        setState(() => _updateUrl = upd);
+        // Installed Windows copies update themselves without a click.
+        if (Platform.isWindows && bind.mainIsInstalled()) {
+          prodeskApplyUpdate(upd);
+        }
+      }
     });
   }
 

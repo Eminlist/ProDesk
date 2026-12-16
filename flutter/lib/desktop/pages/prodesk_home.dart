@@ -21,10 +21,84 @@ const _kPwOption = 'prodesk-password';
 const _kPwTimeOption = 'prodesk-password-time';
 const _kPwRotateDays = 7;
 
+const _kCssOption = 'prodesk-css';
+
+/// Reads Pro.css (next to the program) and applies the ID and password written
+/// in its "ID:" and "Parol:" lines. "XXXX" means "pick numbers for me": they
+/// are chosen once and written back into the file.
+Future<void> prodeskApplyCss() async {
+  if (!Platform.isWindows) return;
+  try {
+    final dir = Platform.environment['PRODESK_EXE_DIR'] ??
+        File(Platform.resolvedExecutable).parent.path;
+    final file = File('$dir${Platform.pathSeparator}Pro.css');
+    if (!await file.exists()) {
+      await file.writeAsString(
+          await rootBundle.loadString('assets/prodesk_pro_template.css'));
+    }
+    var text = await file.readAsString();
+    // Without write access "XXXX" could not be remembered, so it is ignored.
+    var canWrite = true;
+    try {
+      await file.writeAsString(text);
+    } catch (_) {
+      canWrite = false;
+    }
+    final idRe = RegExp(r'^([ \t]*ID[ \t]*:[ \t]*)(\S+)',
+        multiLine: true, caseSensitive: false);
+    final pwRe = RegExp(r'^([ \t]*Parol[ \t]*:[ \t]*)(\S+)',
+        multiLine: true, caseSensitive: false);
+    bool isX(String v) => v.toUpperCase().replaceAll('X', '').isEmpty;
+    String rand4() => (1000 + Random.secure().nextInt(9000)).toString();
+    var changed = false;
+
+    final idm = idRe.firstMatch(text);
+    if (idm != null) {
+      var v = idm.group(2)!;
+      final x = isX(v);
+      if (x && canWrite) v = rand4();
+      if (RegExp(r'^\d{4,10}$').hasMatch(v)) {
+        final cur = (await bind.mainGetMyId()).trim();
+        if (v == cur || await bind.mainProdeskSetId(id: v)) {
+          if (x) {
+            text = text.replaceFirst(idRe, '${idm.group(1)}$v');
+            changed = true;
+          }
+        }
+      }
+    }
+
+    var fixed = false;
+    final pwm = pwRe.firstMatch(text);
+    if (pwm != null) {
+      var v = pwm.group(2)!;
+      final x = isX(v);
+      if (x && canWrite) v = rand4();
+      if (v.length >= 4 && !isX(v)) {
+        if (v == prodeskCurrentPassword() || await prodeskSetPassword(v)) {
+          fixed = true;
+          if (x) {
+            text = text.replaceFirst(pwRe, '${pwm.group(1)}$v');
+            changed = true;
+          }
+        }
+      }
+    }
+    await bind.mainSetLocalOption(key: _kCssOption, value: fixed ? 'Y' : '');
+    if (changed && canWrite) await file.writeAsString(text);
+  } catch (e) {
+    debugPrint('prodeskApplyCss: $e');
+  }
+}
+
 /// Makes sure the permanent password exists, is not older than 7 days and that
 /// connections with it are accepted without a confirmation click.
 Future<void> prodeskEnsurePassword() async {
   try {
+    if (bind.mainGetLocalOption(key: _kCssOption) == 'Y') {
+      await _prodeskApplyAccessMode();
+      return;
+    }
     final stored = bind.mainGetLocalOption(key: _kPwOption);
     final last = int.tryParse(bind.mainGetLocalOption(key: _kPwTimeOption)) ?? 0;
     final age = DateTime.now().millisecondsSinceEpoch - last;
@@ -40,18 +114,8 @@ Future<void> prodeskEnsurePassword() async {
 }
 
 String prodeskGeneratePassword() {
-  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-  const lower = 'abcdefghijkmnopqrstuvwxyz';
-  const digits = '23456789';
   final r = Random.secure();
-  String pick(String s) => s[r.nextInt(s.length)];
-  final chars = <String>[
-    pick(upper),
-    pick(lower),
-    pick(digits),
-    ...List.generate(7, (_) => pick(upper + lower + digits)),
-  ]..shuffle(r);
-  return chars.join();
+  return (1000 + r.nextInt(9000)).toString();
 }
 
 Future<void> _prodeskApplyAccessMode() async {
@@ -275,6 +339,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _idCtrl.addListener(_onIdChanged);
     _focus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await prodeskApplyCss();
       await prodeskEnsurePassword();
       if (mounted) setState(() => _pwTick++);
       final upd = await prodeskCheckUpdate();
@@ -306,7 +371,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _prevText = text;
     setState(() {});
     // A whole ID pasted at once connects immediately.
-    if (grew >= 6 && RegExp(r'^\d{6,10}$').hasMatch(_cleanId)) {
+    if (grew >= 4 && RegExp(r'^\d{4,10}$').hasMatch(_cleanId)) {
       _connect();
     }
   }

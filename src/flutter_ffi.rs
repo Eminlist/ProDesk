@@ -1841,6 +1841,14 @@ pub fn main_get_temporary_password() -> String {
     ui_interface::temporary_password()
 }
 
+/// ProDesk: sets a short numeric ID (used by the Pro.css file).
+pub fn main_prodesk_set_id(id: String) -> bool {
+    if id.len() < 4 || id.len() > 10 || !id.chars().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    crate::ipc::set_config("id", id).is_ok()
+}
+
 pub fn main_set_permanent_password_with_result(password: String) -> bool {
     ui_interface::set_permanent_password_with_result(password)
 }

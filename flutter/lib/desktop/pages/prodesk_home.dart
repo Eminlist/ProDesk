@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -20,7 +21,6 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 const _kPwOption = 'prodesk-password';
 const _kPwTimeOption = 'prodesk-password-time';
-const _kPwRotateDays = 7;
 
 const _kCssOption = 'prodesk-css';
 
@@ -106,19 +106,17 @@ Future<void> prodeskApplyCss() async {
   }
 }
 
-/// Makes sure the permanent password exists, is not older than 7 days and that
-/// connections with it are accepted without a confirmation click.
+/// Makes sure the permanent password exists and that connections with it are
+/// accepted without a confirmation click.
 Future<void> prodeskEnsurePassword() async {
   try {
     if (bind.mainGetLocalOption(key: _kCssOption) == 'Y') {
       await _prodeskApplyAccessMode();
       return;
     }
+    // The password never changes by itself, only when the user changes it.
     final stored = bind.mainGetLocalOption(key: _kPwOption);
-    final last = int.tryParse(bind.mainGetLocalOption(key: _kPwTimeOption)) ?? 0;
-    final age = DateTime.now().millisecondsSinceEpoch - last;
-    final due = age > _kPwRotateDays * 24 * 3600 * 1000;
-    if (stored.isEmpty || due) {
+    if (stored.isEmpty) {
       await prodeskSetPassword(prodeskGeneratePassword());
     } else {
       await _prodeskApplyAccessMode();
@@ -163,7 +161,69 @@ Future<bool> prodeskSetPassword(String pw) async {
       key: _kPwTimeOption,
       value: DateTime.now().millisecondsSinceEpoch.toString());
   await _prodeskApplyAccessMode();
+  await prodeskSaveIdentity();
   return true;
+}
+
+// ---- Same ID and password on every start, Setup and Portable alike --------
+// The ID and password are kept in a small file outside the (temporary) program
+// settings, so that Portable, which forgets everything, shows the same ID.
+
+File? _identityFile() {
+  if (!Platform.isWindows) return null;
+  final base = Platform.environment['LOCALAPPDATA'] ??
+      Platform.environment['APPDATA'] ??
+      '';
+  if (base.isEmpty) return null;
+  return File('$base${Platform.pathSeparator}ProDeskData'
+      '${Platform.pathSeparator}identity.dat');
+}
+
+Map<String, String> _readIdentity() {
+  final out = <String, String>{};
+  try {
+    final f = _identityFile();
+    if (f == null || !f.existsSync()) return out;
+    for (final line in f.readAsLinesSync()) {
+      final i = line.indexOf('=');
+      if (i > 0) out[line.substring(0, i)] = line.substring(i + 1).trim();
+    }
+  } catch (_) {}
+  return out;
+}
+
+Future<void> prodeskSaveIdentity() async {
+  try {
+    final f = _identityFile();
+    if (f == null) return;
+    final id = (await bind.mainGetMyId()).trim();
+    final pw = prodeskCurrentPassword();
+    if (!RegExp(r'^\d{6,10}$').hasMatch(id) || pw.isEmpty) return;
+    final cur = _readIdentity();
+    if (cur['id'] == id && cur['pw'] == pw) return;
+    await f.parent.create(recursive: true);
+    await f.writeAsString('id=$id\npw=$pw\n');
+  } catch (e) {
+    debugPrint('prodeskSaveIdentity: $e');
+  }
+}
+
+/// Puts the saved ID and password back (runs first, Pro.css may override).
+Future<void> prodeskRestoreIdentity() async {
+  try {
+    final saved = _readIdentity();
+    final id = saved['id'] ?? '';
+    final pw = saved['pw'] ?? '';
+    if (RegExp(r'^\d{6,10}$').hasMatch(id)) {
+      final cur = (await bind.mainGetMyId()).trim();
+      if (cur != id) await bind.mainProdeskSetId(id: id);
+    }
+    if (pw.length >= 4 && pw != prodeskCurrentPassword()) {
+      await prodeskSetPassword(pw);
+    }
+  } catch (e) {
+    debugPrint('prodeskRestoreIdentity: $e');
+  }
 }
 
 String prodeskCurrentPassword() => bind.mainGetLocalOption(key: _kPwOption);
@@ -208,7 +268,7 @@ Future<String?> prodeskCheckUpdate() async {
 Future<void> prodeskApplyUpdate(String releaseUrl) async {
   if (Platform.isWindows && bind.mainIsInstalled()) {
     try {
-      showToast('Yeniləmə yüklənir...');
+      showToast(pt('Yeniləmə yüklənir...'));
       final client = HttpClient();
       final req = await client.getUrl(Uri.parse(
           'https://github.com/Eminlist/ProDesk/releases/download/latest/ProDesk_Setup_install.exe'));
@@ -227,13 +287,57 @@ Future<void> prodeskApplyUpdate(String releaseUrl) async {
   await launchUrl(Uri.parse(releaseUrl));
 }
 
+
+const _kPt = <String, List<String>>{
+  'Uzaq ID': ['Удалённый ID', 'Uzak ID', 'Remote ID'],
+  'Qoşul': ['Подключиться', 'Bağlan', 'Connect'],
+  'Parol': ['Пароль', 'Parola', 'Password'],
+  'Kopyala': ['Копировать', 'Kopyala', 'Copy'],
+  'Kopyalandı': ['Скопировано', 'Kopyalandı', 'Copied'],
+  'Bağla': ['Закрыть', 'Kapat', 'Close'],
+  'Hesab': ['Аккаунт', 'Hesap', 'Account'],
+  'Çıxış': ['Выход', 'Çıkış', 'Sign out'],
+  'Qeydiyyat': ['Регистрация', 'Kayıt', 'Register'],
+  'Haqqında': ['О программе', 'Hakkında', 'About'],
+  'Məxfilik siyasəti': ['Политика конфиденциальности', 'Gizlilik politikası', 'Privacy policy'],
+  'Lisenziya müqaviləsi': ['Лицензионное соглашение', 'Lisans sözleşmesi', 'License agreement'],
+  'Yeni versiya var, yenilə': ['Есть новая версия, обновить', 'Yeni sürüm var, güncelle', 'New version available, update'],
+  'Yeniləmə yüklənir...': ['Загрузка обновления...', 'Güncelleme indiriliyor...', 'Downloading update...'],
+  'Səhifə açılmadı': ['Страница не открылась', 'Sayfa açılamadı', 'Page could not be opened'],
+  'Parol dəyişdirildi': ['Пароль изменён', 'Parola değiştirildi', 'Password changed'],
+  'Parol dəyişdirilmədi': ['Пароль не изменён', 'Parola değiştirilemedi', 'Password not changed'],
+  'Parol özü dəyişmir, yalnız sən dəyişə bilərsən.': ['Пароль сам не меняется, изменить его можете только вы.', 'Parola kendiliğinden değişmez, yalnızca siz değiştirebilirsiniz.', 'The password never changes by itself; only you can change it.'],
+  'Yeni parol yarat': ['Создать новый пароль', 'Yeni parola oluştur', 'Generate new password'],
+  'Özüm yazım (ən azı 4 simvol)': ['Ввести свой (минимум 4 символа)', 'Kendim yazayım (en az 4 karakter)', 'Type my own (at least 4 characters)'],
+  'Parol ən azı 4 simvol olmalıdır': ['Пароль должен содержать минимум 4 символа', 'Parola en az 4 karakter olmalı', 'Password must be at least 4 characters'],
+  'Yadda saxla': ['Сохранить', 'Kaydet', 'Save'],
+  'Yeni parol': ['Новый пароль', 'Yeni parola', 'New password'],
+  'Tünd / açıq': ['Тёмная / светлая', 'Koyu / açık', 'Dark / light'],
+};
+
+String prodeskLang() {
+  const ok = ['az', 'ru', 'tr', 'en'];
+  final l = bind.mainGetLocalOption(key: kCommConfKeyLang);
+  if (ok.contains(l)) return l;
+  final sys = WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+  return ok.contains(sys) ? sys : 'az';
+}
+
+String pt(String az) {
+  final i = ['ru', 'tr', 'en'].indexOf(prodeskLang());
+  final t = _kPt[az];
+  return (i < 0 || t == null) ? az : t[i];
+}
+
 Future<void> prodeskOpenAbout() => prodeskOpenPage('prodesk_about');
+
+Future<void> prodeskOpenPrivacy() => prodeskOpenPage('prodesk_about', fragment: 'privacy');
 
 Future<void> prodeskOpenLicense() => prodeskOpenPage('prodesk_license');
 
-Future<void> prodeskOpenPage(String name) async {
+Future<void> prodeskOpenPage(String name, {String? fragment}) async {
   try {
-    final html = await rootBundle.loadString('assets/$name.html');
+    final html = await rootBundle.loadString('assets/${name}_${prodeskLang()}.html');
     if (Platform.isAndroid || Platform.isIOS) {
       // Phones: show the same HTML page inside the app.
       final controller = WebViewController()..loadHtmlString(html);
@@ -245,18 +349,18 @@ Future<void> prodeskOpenPage(String name) async {
       return;
     }
     final file =
-        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_$name.html');
+        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_${name}_${prodeskLang()}.html');
     await file.writeAsString(html);
-    await launchUrl(Uri.file(file.path));
+    await launchUrl(Uri.file(file.path).replace(fragment: fragment));
   } catch (e) {
     debugPrint('prodeskOpenAbout: $e');
-    showToast('Səhifə açılmadı');
+    showToast(pt('Səhifə açılmadı'));
   }
 }
 
 void prodeskCopy(String text) {
   Clipboard.setData(ClipboardData(text: text));
-  showToast('Kopyalandı');
+  showToast(pt('Kopyalandı'));
 }
 
 /// Dialog opened by the key icon: copy, generate or set the password.
@@ -268,7 +372,7 @@ void showProDeskPasswordDialog() {
     Future<void> apply(String value) async {
       final ok = await prodeskSetPassword(value);
       setState(() {
-        message = ok ? 'Parol dəyişdirildi' : 'Parol dəyişdirilmədi';
+        message = ok ? pt('Parol dəyişdirildi') : pt('Parol dəyişdirilmədi');
         if (ok) custom.clear();
       });
     }
@@ -276,7 +380,7 @@ void showProDeskPasswordDialog() {
     return CustomAlertDialog(
       title: Row(children: [
         Icon(Icons.key, color: MyTheme.accent),
-        const Text('Parol').paddingOnly(left: 10),
+        Text(pt('Parol')).paddingOnly(left: 10),
       ]),
       content: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 300, maxWidth: 320),
@@ -291,42 +395,37 @@ void showProDeskPasswordDialog() {
                         fontSize: 22, fontWeight: FontWeight.w600)),
               ),
               IconButton(
-                tooltip: 'Kopyala',
+                tooltip: pt('Kopyala'),
                 icon: const Icon(Icons.copy, size: 20),
                 onPressed: pw.isEmpty ? null : () => prodeskCopy(pw),
               ),
             ]),
             const SizedBox(height: 4),
-            Text('Parol 7 gündən bir avtomatik dəyişir.',
+            Text(pt('Parol özü dəyişmir, yalnız sən dəyişə bilərsən.'),
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 14),
             ElevatedButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Yeni parol yarat'),
+              label: Text(pt('Yeni parol yarat')),
               onPressed: () => apply(prodeskGeneratePassword()),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: custom,
-              decoration: const InputDecoration(
-                  labelText: 'Özüm yazım (min. 8: böyük, kiçik hərf, rəqəm)'),
+              decoration: InputDecoration(
+                  labelText: pt('Özüm yazım (ən azı 4 simvol)')),
             ).workaroundFreezeLinuxMint(),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () {
                 final v = custom.text.trim();
-                final okRule = v.length >= 8 &&
-                    RegExp(r'[A-Z]').hasMatch(v) &&
-                    RegExp(r'[a-z]').hasMatch(v) &&
-                    RegExp(r'[0-9]').hasMatch(v);
-                if (!okRule) {
-                  setState(() => message =
-                      'Parol ən azı 8 simvol, böyük, kiçik hərf və rəqəm olmalıdır');
+                if (v.length < 4) {
+                  setState(() => message = pt('Parol ən azı 4 simvol olmalıdır'));
                   return;
                 }
                 apply(v);
               },
-              child: const Text('Yadda saxla'),
+              child: Text(pt('Yadda saxla')),
             ),
             if (message.isNotEmpty)
               Padding(
@@ -337,7 +436,7 @@ void showProDeskPasswordDialog() {
           ],
         ),
       ),
-      actions: [dialogButton('Bağla', onPressed: close, isOutline: true)],
+      actions: [dialogButton(pt('Bağla'), onPressed: close, isOutline: true)],
       onCancel: close,
     );
   });
@@ -351,12 +450,15 @@ class ProDeskHome extends StatefulWidget {
 }
 
 class _ProDeskHomeState extends State<ProDeskHome>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final _idCtrl = TextEditingController();
   final _focus = FocusNode();
   late final AnimationController _anim;
   String _prevText = '';
   int _pwTick = 0;
+  Timer? _idWatch;
+  late final AnimationController _spin;
+  bool _connecting = false;
   String? _updateUrl;
 
   @override
@@ -365,11 +467,18 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _anim = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 900))
       ..forward();
+    _spin = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1100));
     _idCtrl.addListener(_onIdChanged);
     _focus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await prodeskRestoreIdentity();
       await prodeskApplyCss();
       await prodeskEnsurePassword();
+      await prodeskSaveIdentity();
+      // If the server forces a new ID (collision), remember the new one.
+      _idWatch = Timer.periodic(
+          const Duration(seconds: 10), (_) => prodeskSaveIdentity());
       if (mounted) setState(() => _pwTick++);
       final upd = await prodeskCheckUpdate();
       if (upd != null && mounted) {
@@ -384,6 +493,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
   @override
   void dispose() {
+    _idWatch?.cancel();
+    _spin.dispose();
     _anim.dispose();
     _idCtrl.dispose();
     _focus.dispose();
@@ -409,8 +520,14 @@ class _ProDeskHomeState extends State<ProDeskHome>
     final id = _cleanId;
     if (id.isEmpty) return;
     connect(context, id);
-    // The ID is not kept in the box after connecting.
-    _idCtrl.clear();
+    // The ID stays in the box. The logo spins while the session window opens.
+    setState(() => _connecting = true);
+    _spin.repeat();
+    Future.delayed(const Duration(seconds: 7), () {
+      if (!mounted) return;
+      _spin.stop();
+      setState(() => _connecting = false);
+    });
   }
 
   List<Peer> get _suggestions {
@@ -470,7 +587,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
                 child: ElevatedButton.icon(
                   onPressed: () => prodeskApplyUpdate(_updateUrl!),
                   icon: const Icon(Icons.system_update_alt, size: 18),
-                  label: const Text('Yeni versiya var, yenilə'),
+                  label: Text(pt('Yeni versiya var, yenilə')),
                 ),
               ),
             ),
@@ -483,19 +600,19 @@ class _ProDeskHomeState extends State<ProDeskHome>
           Obx(() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             for (final e in [
               [
-                gFFI.userModel.userName.value.isEmpty ? 'Hesab' : 'Çıxış',
+                gFFI.userModel.userName.value.isEmpty ? pt('Hesab') : pt('Çıxış'),
                 () => gFFI.userModel.userName.value.isEmpty
                     ? loginDialog()
                     : logOutConfirmDialog()
               ],
               [
-                'Qeydiyyat',
+                pt('Qeydiyyat'),
                 () => launchUrl(Uri.parse('http://132.145.249.53:21114/_admin/'),
                     mode: LaunchMode.externalApplication)
               ],
-              ['Haqqında', prodeskOpenAbout],
-              ['Məxfilik siyasəti', prodeskOpenAbout],
-              ['Lisenziya müqaviləsi', prodeskOpenLicense],
+              [pt('Haqqında'), prodeskOpenAbout],
+              [pt('Məxfilik siyasəti'), prodeskOpenPrivacy],
+              [pt('Lisenziya müqaviləsi'), prodeskOpenLicense],
             ].asMap().entries) ...[
               if (e.key > 0)
                 Text('  ·  ', style: TextStyle(color: muted, fontSize: 11)),
@@ -514,6 +631,20 @@ class _ProDeskHomeState extends State<ProDeskHome>
           ])),
         ]),
       ),
+      if (_connecting)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: Container(
+              color: (dark ? Colors.black : Colors.white).withOpacity(0.55),
+              alignment: Alignment.center,
+              child: RotationTransition(
+                turns: _spin,
+                child: Image.asset('assets/prodesk_logo.png',
+                    width: 140, height: 140, color: fg),
+              ),
+            ),
+          ),
+        ),
     ]);
   }
 
@@ -528,7 +659,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
           onSubmitted: (_) => _connect(),
           style: TextStyle(fontSize: 18, color: fg, letterSpacing: 1),
           decoration: InputDecoration(
-            hintText: 'Uzaq ID',
+            hintText: pt('Uzaq ID'),
             hintStyle: TextStyle(color: muted, fontSize: 15),
             filled: true,
             fillColor: card,
@@ -559,8 +690,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10))),
           onPressed: _connect,
-          child: const Text('Qoşul',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          child: Text(pt('Qoşul'),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
         ),
       ),
     ]);
@@ -649,7 +780,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1)),
               [
-                iconBtn(Icons.copy, 'Kopyala', () {
+                iconBtn(Icons.copy, pt('Kopyala'), () {
                   if (v.text.isNotEmpty) prodeskCopy(v.text);
                 })
               ]),
@@ -659,7 +790,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
           _pwTick; // rebuild after the password is prepared
           final pw = prodeskCurrentPassword();
           return line(
-              'Parol',
+              pt('Parol'),
               Text(pw.isEmpty ? '…' : pw,
                   style: TextStyle(
                       color: fg,
@@ -667,10 +798,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
                       fontWeight: FontWeight.w500,
                       letterSpacing: 0.5)),
               [
-                iconBtn(Icons.copy, 'Kopyala', () {
+                iconBtn(Icons.copy, pt('Kopyala'), () {
                   if (pw.isNotEmpty) prodeskCopy(pw);
                 }),
-                iconBtn(Icons.refresh, 'Yeni parol', () async {
+                iconBtn(Icons.refresh, pt('Yeni parol'), () async {
                   final ok = await prodeskSetPassword(prodeskGeneratePassword());
                   if (ok && mounted) setState(() => _pwTick++);
                 }),

@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/desktop/pages/prodesk_home.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/install_directory_confirmation.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -166,6 +167,25 @@ class _InstallPageBodyState extends State<_InstallPageBody>
             children: [
               Text(translate('Installation'),
                   style: Theme.of(context).textTheme.headlineMedium),
+              Row(children: [
+                const Icon(Icons.language, size: 18),
+                const SizedBox(width: 8),
+                DropdownButton<String>(
+                  value: prodeskLang(),
+                  items: const [
+                    DropdownMenuItem(value: 'az', child: Text('Azərbaycanca')),
+                    DropdownMenuItem(value: 'ru', child: Text('Русский')),
+                    DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+                    DropdownMenuItem(value: 'en', child: Text('English')),
+                  ],
+                  onChanged: (v) async {
+                    if (v == null) return;
+                    await bind.mainSetLocalOption(key: kCommConfKeyLang, value: v);
+                    await bind.mainChangeLanguage(lang: v);
+                    setState(() {});
+                  },
+                ),
+              ]).marginOnly(bottom: 6),
               Table(
                 columnWidths: const {
                   0: IntrinsicColumnWidth(),

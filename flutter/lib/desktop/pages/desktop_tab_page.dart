@@ -109,6 +109,17 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
               showMaximize: false,
               tail: Row(mainAxisSize: MainAxisSize.min, children: [
                 ActionIcon(
+                  message: pt('Tünd / açıq'),
+                  icon: Theme.of(context).brightness == Brightness.dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  onTap: () => MyTheme.changeDarkMode(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? ThemeMode.light
+                          : ThemeMode.dark),
+                  isClose: false,
+                ),
+                ActionIcon(
                   message: 'Parol',
                   icon: Icons.key,
                   onTap: showProDeskPasswordDialog,

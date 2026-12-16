@@ -1,4 +1,4 @@
-name: ProDesk Android arm64
+name: ProDesk™ Android arm64
 
 # Builds the signed ProDesk_arm64.apk. Manual only.
 on:
@@ -206,5 +206,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk™ (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
           gh release upload latest out/ProDesk_arm64.apk out/ProDesk_arm64.apk.sha256 --clobber

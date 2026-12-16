@@ -1,4 +1,4 @@
-name: ProDesk Windows x64
+name: ProDesk™ Windows x64
 
 # Builds the portable ProDesk_x64.exe. Manual only, so private-repo
 # Actions minutes are spent when asked for.
@@ -230,5 +230,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "ProDesk™ (latest)" --notes "Newest ProDesk files: Setup, Portable and Android." --target "$GITHUB_SHA" || true
           gh release upload latest SignOutput/ProDesk_Setup_install.exe SignOutput/ProDesk_Portable.exe SignOutput/SHA256SUMS.txt --clobber

@@ -429,7 +429,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: _isPhone ? 100 : 170, height: _isPhone ? 100 : 170, color: fg),
+                  width: _isPhone ? 100 : 140, height: _isPhone ? 100 : 140, color: fg),
             ),
           ),
           const SizedBox(height: 6),

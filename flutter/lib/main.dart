@@ -156,8 +156,8 @@ void runMainApp(bool startService) async {
     // Restore the location of the main window before window hide or show.
     await restoreWindowPosition(WindowType.Main);
     // ProDesk: the main window always opens small.
-    await windowManager.setMinimumSize(const Size(340, 480));
-    await windowManager.setSize(const Size(370, 540));
+    await windowManager.setMinimumSize(const Size(380, 460));
+    await windowManager.setSize(const Size(380, 460));
     // Check the startup argument, if we successfully handle the argument, we keep the main window hidden.
     final handledByUniLinks = await initUniLinks();
     debugPrint("handled by uni links: $handledByUniLinks");
@@ -172,7 +172,8 @@ void runMainApp(bool startService) async {
     windowManager.setOpacity(1);
     windowManager.setTitle(getWindowName());
     // Do not use `windowManager.setResizable()` here.
-    setResizable(!bind.isIncomingOnly());
+    // ProDesk: the main window has a fixed size (no resize, no maximize).
+    setResizable(false);
   });
 }
 

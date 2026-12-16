@@ -56,10 +56,10 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
     // Home stays a small neat window; Settings opens in a larger one.
     tabController.onSelected = (key) {
       if (key == kTabLabelHomePage) {
-        windowManager.setMinimumSize(const Size(340, 480));
-        windowManager.setSize(const Size(370, 540));
+        windowManager.setMinimumSize(const Size(380, 460));
+        windowManager.setSize(const Size(380, 460));
       } else {
-        windowManager.setMinimumSize(const Size(340, 480));
+        windowManager.setMinimumSize(const Size(380, 460));
         windowManager.setSize(const Size(820, 620));
       }
     };
@@ -96,6 +96,7 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
+              showMaximize: false,
               tail: Row(mainAxisSize: MainAxisSize.min, children: [
                 ActionIcon(
                   message: 'Parol',

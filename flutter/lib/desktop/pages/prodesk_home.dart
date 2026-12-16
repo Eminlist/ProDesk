@@ -317,7 +317,7 @@ Future<void> prodeskManualUpdate() async {
 }
 
 const _kPt = <String, List<String>>{
-  'Yeni versiya var. Yükləyim?': ['Есть новая версия. Скачать?', 'Yeni sürüm var. İndirelim mi?', 'A new version is available. Download it?'],
+  'Yeni versiya mövcuddur. Yeniləmək istəyirsiniz?': ['Есть новая версия. Скачать?', 'Yeni sürüm var. İndirelim mi?', 'A new version is available. Download it?'],
   'Sonra': ['Позже', 'Sonra', 'Later'],
   'Bəli': ['Да', 'Evet', 'Yes'],
   'Yoxlanılır...': ['Проверка...', 'Kontrol ediliyor...', 'Checking...'],
@@ -335,16 +335,16 @@ const _kPt = <String, List<String>>{
   'Haqqında': ['О программе', 'Hakkında', 'About'],
   'Məxfilik siyasəti': ['Политика конфиденциальности', 'Gizlilik politikası', 'Privacy policy'],
   'Lisenziya müqaviləsi': ['Лицензионное соглашение', 'Lisans sözleşmesi', 'License agreement'],
-  'Yeni versiya var, yenilə': ['Есть новая версия, обновить', 'Yeni sürüm var, güncelle', 'New version available, update'],
+  'Yeni versiya mövcuddur. Yeniləyin': ['Есть новая версия, обновить', 'Yeni sürüm var, güncelle', 'New version available, update'],
   'Yeniləmə yüklənir...': ['Загрузка обновления...', 'Güncelleme indiriliyor...', 'Downloading update...'],
   'Səhifə açılmadı': ['Страница не открылась', 'Sayfa açılamadı', 'Page could not be opened'],
   'Parol dəyişdirildi': ['Пароль изменён', 'Parola değiştirildi', 'Password changed'],
   'Parol dəyişdirilmədi': ['Пароль не изменён', 'Parola değiştirilemedi', 'Password not changed'],
-  'Parol özü dəyişmir, yalnız sən dəyişə bilərsən.': ['Пароль сам не меняется, изменить его можете только вы.', 'Parola kendiliğinden değişmez, yalnızca siz değiştirebilirsiniz.', 'The password never changes by itself; only you can change it.'],
-  'Yeni parol yarat': ['Создать новый пароль', 'Yeni parola oluştur', 'Generate new password'],
-  'Özüm yazım (ən azı 4 simvol)': ['Ввести свой (минимум 4 символа)', 'Kendim yazayım (en az 4 karakter)', 'Type my own (at least 4 characters)'],
+  'Parol öz-özünə dəyişmir, yalnız siz dəyişə bilərsiniz.': ['Пароль сам не меняется, изменить его можете только вы.', 'Parola kendiliğinden değişmez, yalnızca siz değiştirebilirsiniz.', 'The password never changes by itself; only you can change it.'],
+  'Yeni parol yaradın': ['Создать новый пароль', 'Yeni parola oluştur', 'Generate new password'],
+  'Parolu özünüz daxil edin (ən azı 4 simvol)': ['Ввести свой (минимум 4 символа)', 'Kendim yazayım (en az 4 karakter)', 'Type my own (at least 4 characters)'],
   'Parol ən azı 4 simvol olmalıdır': ['Пароль должен содержать минимум 4 символа', 'Parola en az 4 karakter olmalı', 'Password must be at least 4 characters'],
-  'Yadda saxla': ['Сохранить', 'Kaydet', 'Save'],
+  'Yadda saxlayın': ['Сохранить', 'Kaydet', 'Save'],
   'Yeni parol': ['Новый пароль', 'Yeni parola', 'New password'],
   'Tünd / açıq': ['Тёмная / светлая', 'Koyu / açık', 'Dark / light'],
 };
@@ -435,19 +435,19 @@ void showProDeskPasswordDialog() {
               ),
             ]),
             const SizedBox(height: 4),
-            Text(pt('Parol özü dəyişmir, yalnız sən dəyişə bilərsən.'),
+            Text(pt('Parol öz-özünə dəyişmir, yalnız siz dəyişə bilərsiniz.'),
                 style: Theme.of(context).textTheme.bodySmall),
             const SizedBox(height: 14),
             ElevatedButton.icon(
               icon: const Icon(Icons.refresh, size: 18),
-              label: Text(pt('Yeni parol yarat')),
+              label: Text(pt('Yeni parol yaradın')),
               onPressed: () => apply(prodeskGeneratePassword()),
             ),
             const SizedBox(height: 14),
             TextField(
               controller: custom,
               decoration: InputDecoration(
-                  labelText: pt('Özüm yazım (ən azı 4 simvol)')),
+                  labelText: pt('Parolu özünüz daxil edin (ən azı 4 simvol)')),
             ).workaroundFreezeLinuxMint(),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -459,7 +459,7 @@ void showProDeskPasswordDialog() {
                 }
                 apply(v);
               },
-              child: Text(pt('Yadda saxla')),
+              child: Text(pt('Yadda saxlayın')),
             ),
             if (message.isNotEmpty)
               Padding(
@@ -517,23 +517,18 @@ class _ProDeskHomeState extends State<ProDeskHome>
       final upd = await prodeskCheckUpdate();
       if (upd != null && mounted) {
         setState(() => _updateUrl = upd);
-        // Installed Windows copies and Android update themselves without a click.
-        if ((Platform.isWindows && bind.mainIsInstalled()) || Platform.isAndroid) {
-          prodeskApplyUpdate(upd);
-        } else if (Platform.isWindows && mounted) {
-          // Portable: ask first, then open the direct download.
-          gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
-                title: const Text('ProDesk™'),
-                content: Text(pt('Yeni versiya var. Yükləyim?')),
-                actions: [
-                  dialogButton(pt('Sonra'), onPressed: close, isOutline: true),
-                  dialogButton(pt('Bəli'), onPressed: () {
-                    close();
-                    prodeskApplyUpdate(upd);
-                  }),
-                ],
-              ));
-        }
+        // Ask first on every platform (Setup, Portable, Android).
+        gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
+              title: const Text('ProDesk™'),
+              content: Text(pt('Yeni versiya mövcuddur. Yeniləmək istəyirsiniz?')),
+              actions: [
+                dialogButton(pt('Sonra'), onPressed: close, isOutline: true),
+                dialogButton(pt('Bəli'), onPressed: () {
+                  close();
+                  prodeskApplyUpdate(upd);
+                }),
+              ],
+            ));
       }
     });
   }
@@ -634,7 +629,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
                 child: ElevatedButton.icon(
                   onPressed: () => prodeskApplyUpdate(_updateUrl!),
                   icon: const Icon(Icons.system_update_alt, size: 18),
-                  label: Text(pt('Yeni versiya var, yenilə')),
+                  label: Text(pt('Yeni versiya mövcuddur. Yeniləyin')),
                 ),
               ),
             ),

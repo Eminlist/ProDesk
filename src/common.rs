@@ -1320,7 +1320,8 @@ fn get_api_server_(api: String, custom: String) -> String {
             return format!("http://{}", s);
         }
     }
-    "https://admin.rustdesk.com".to_owned()
+    // ProDesk: the account server is built in, nothing has to be typed.
+    "http://desk.protechtor.app:21114".to_owned()
 }
 
 #[inline]

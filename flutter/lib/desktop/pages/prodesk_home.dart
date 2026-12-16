@@ -369,12 +369,34 @@ Future<void> prodeskOpenPrivacy() => prodeskOpenPage('prodesk_about', fragment: 
 
 Future<void> prodeskOpenLicense() => prodeskOpenPage('prodesk_license');
 
+/// Opens a page from the ProDesk site; without internet the built-in copy is used.
 Future<void> prodeskOpenPage(String name, {String? fragment}) async {
   try {
-    final html = await rootBundle.loadString('assets/${name}_${prodeskLang()}.html');
-    if (Platform.isAndroid || Platform.isIOS) {
-      // Phones: show the same HTML page inside the app.
-      final controller = WebViewController()..loadHtmlString(html);
+    final lang = prodeskLang();
+    final short = name.replaceFirst('prodesk_', '');
+    final siteUrl = 'https://get.protechtor.app/$short/$lang';
+    var online = false;
+    try {
+      final c = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      final r = await (await c.headUrl(Uri.parse(siteUrl)))
+          .close()
+          .timeout(const Duration(seconds: 5));
+      online = r.statusCode == 200;
+      c.close();
+    } catch (_) {}
+    final isPhone = Platform.isAndroid || Platform.isIOS;
+    if (online && !isPhone) {
+      await launchUrl(Uri.parse(siteUrl).replace(fragment: fragment));
+      return;
+    }
+    if (isPhone) {
+      final controller = WebViewController();
+      if (online) {
+        controller.loadRequest(Uri.parse(siteUrl).replace(fragment: fragment));
+      } else {
+        controller.loadHtmlString(
+            await rootBundle.loadString('assets/${name}_$lang.html'));
+      }
       await Navigator.of(globalKey.currentContext!).push(MaterialPageRoute(
           builder: (_) => Scaffold(
                 appBar: AppBar(title: const Text('ProDesk™')),
@@ -382,12 +404,13 @@ Future<void> prodeskOpenPage(String name, {String? fragment}) async {
               )));
       return;
     }
-    final file =
-        File('${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_${name}_${prodeskLang()}.html');
+    final html = await rootBundle.loadString('assets/${name}_$lang.html');
+    final file = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}ProDesk_${name}_$lang.html');
     await file.writeAsString(html);
     await launchUrl(Uri.file(file.path).replace(fragment: fragment));
   } catch (e) {
-    debugPrint('prodeskOpenAbout: $e');
+    debugPrint('prodeskOpenPage: $e');
     showToast(pt('Səhifə açılmadı'));
   }
 }

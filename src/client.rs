@@ -4526,7 +4526,16 @@ pub fn handle_login_error(
         interface.msgbox("input-password", "Password Required", "", "");
         true
     } else if err == LOGIN_MSG_PASSWORD_WRONG {
-        lc.write().unwrap().password = Default::default();
+        {
+            // Forget the saved (now wrong) password too, so that retrying asks for a new one.
+            let mut l = lc.write().unwrap();
+            l.password = Default::default();
+            if !l.config.password.is_empty() {
+                let mut config = l.config.clone();
+                config.password = Default::default();
+                l.save_config(config);
+            }
+        }
         interface.msgbox("re-input-password", err, "Do you want to enter again?", "");
         true
     } else if err == LOGIN_MSG_2FA_WRONG || err == REQUIRE_2FA {

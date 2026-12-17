@@ -16,6 +16,7 @@ import 'package:flutter_hbb/desktop/screen/desktop_port_forward_screen.dart';
 import 'package:flutter_hbb/desktop/screen/desktop_remote_screen.dart';
 import 'package:flutter_hbb/desktop/screen/desktop_terminal_screen.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
+import 'package:flutter_hbb/models/model.dart' show prodeskShowSessionWindow;
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -283,7 +284,13 @@ void runMultiWindow(
       exit(0);
   }
   // show window from hidden status
-  WindowController.fromWindowId(kWindowId!).show();
+  if (isWindows && appType == kAppTypeDesktopRemote) {
+    // ProDesk: stay hidden while connecting (the small main window spins its
+    // logo); the window is shown on the first peer info / message, or after 25 s.
+    Timer(const Duration(seconds: 25), prodeskShowSessionWindow);
+  } else {
+    WindowController.fromWindowId(kWindowId!).show();
+  }
 }
 
 void runConnectionManagerScreen() async {

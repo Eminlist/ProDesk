@@ -56,6 +56,16 @@ final _constSessionId = Uuid().v4obj();
 // Empirical restart reconnect cadence: keep the last frame briefly and retry quickly.
 const _restartReconnectSilentDelaySecs = 5;
 
+bool _prodeskWinShown = false;
+
+/// ProDesk: the remote session window (Windows) starts hidden and is shown
+/// once the connection is established or reports a message.
+void prodeskShowSessionWindow() {
+  if (_prodeskWinShown || !isWindows || kWindowId == null) return;
+  _prodeskWinShown = true;
+  WindowController.fromWindowId(kWindowId!).show();
+}
+
 class CachedPeerData {
   Map<String, dynamic> updatePrivacyMode = {};
   Map<String, dynamic> peerInfo = {};
@@ -889,6 +899,7 @@ class FfiModel with ChangeNotifier {
   /// Handle the message box event based on [evt] and [id].
   handleMsgBox(Map<String, dynamic> evt, SessionID sessionId, String peerId) {
     if (parent.target == null) return;
+    prodeskShowSessionWindow();
     final dialogManager = parent.target!.dialogManager;
     final type = evt['type'];
     final title = evt['title'];
@@ -1344,6 +1355,7 @@ class FfiModel with ChangeNotifier {
 
   /// Handle the peer info event based on [evt].
   handlePeerInfo(Map<String, dynamic> evt, String peerId, bool isCache) async {
+    prodeskShowSessionWindow();
     parent.target?.chatModel.voiceCallStatus.value = VoiceCallStatus.notStarted;
 
     _queryAuditGuid(peerId);

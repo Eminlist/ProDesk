@@ -1,5 +1,5 @@
 // ProDesk: the "Emin" work folder on the controlled computer's desktop.
-// It is created when a connection is accepted and deleted 30 seconds after the last
+// It is created when a "Clear connect" connection is accepted and deleted 30 seconds after the last
 // connection ends (also after a network loss). A leftover folder is deleted at the next start.
 // Only folders carrying our marker file are ever deleted, so a folder the user made is safe.
 
@@ -40,7 +40,10 @@ fn remove(path: &PathBuf) {
 }
 
 /// Called when a connection is accepted.
-pub fn on_connection_start() {
+pub fn on_connection_start(clear: bool) {
+    if !clear {
+        return;
+    }
     GENERATION.fetch_add(1, Ordering::SeqCst);
     let Some(path) = folder_path() else {
         return;

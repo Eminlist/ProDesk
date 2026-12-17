@@ -3859,6 +3859,11 @@ impl LoginConfigHandler {
         } else {
             Default::default()
         };
+        // ProDesk "Clear connect": an invisible marker tells the controlled computer to use (and wipe)
+        // its temporary work folder for this session.
+        if hbb_common::config::LocalConfig::get_option("prodesk-clear-connect") == "Y" {
+            display_name.push('\u{200B}');
+        }
         let mut lr = LoginRequest {
             username: pure_id,
             password: password.into(),

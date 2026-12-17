@@ -407,12 +407,7 @@ class ServerModel with ChangeNotifier {
       }
     } else {
       if (isAndroid) {
-        try {
-          await AndroidDocuments.requireLogFolder();
-          await showAndroidFileTransferSetup(gFFI);
-        } catch (_) {
-          debugPrint('Folder setup failed; continuing service startup');
-        }
+        await _prodeskPrepareFolders();
       }
       await checkRequestNotificationPermission();
       if (bind.mainGetLocalOption(key: kOptionDisableFloatingWindow) != 'Y') {
@@ -441,6 +436,26 @@ class ServerModel with ChangeNotifier {
         startService();
       }
     }
+  }
+
+  /// ProDesk: no folder pickers; the app's own folder is used automatically.
+  Future<void> _prodeskPrepareFolders() async {
+    try {
+      await AndroidDocuments.workspace(share: true);
+    } catch (_) {
+      debugPrint('Workspace setup failed; continuing service startup');
+    }
+  }
+
+  /// ProDesk: starts the sharing service on Android without any questions.
+  Future<void> autoStartService() async {
+    if (!isAndroid || _isStart) return;
+    await _prodeskPrepareFolders();
+    await checkRequestNotificationPermission();
+    if (bind.mainGetLocalOption(key: kOptionDisableFloatingWindow) != 'Y') {
+      await checkFloatingWindowPermission();
+    }
+    await startService();
   }
 
   /// Start the screen sharing service.

@@ -529,6 +529,12 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _idCtrl.addListener(_onIdChanged);
     _focus.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // The sharing service is always on: Android starts it, desktop un-stops it.
+      if (Platform.isAndroid) {
+        Future.delayed(const Duration(seconds: 2), gFFI.serverModel.autoStartService);
+      } else if (bind.mainGetOption(key: kOptionStopService) == 'Y') {
+        await bind.mainSetOption(key: kOptionStopService, value: '');
+      }
       await prodeskRestoreIdentity();
       await prodeskApplyCss();
       await prodeskEnsurePassword();
@@ -662,7 +668,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
           Expanded(child: ClipRect(child: PeerTabPage())),
-          Obx(() => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Obx(() => Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final e in [
               [
                 gFFI.userModel.userName.value.isEmpty ? pt('Hesab') : pt('Çıxış'),

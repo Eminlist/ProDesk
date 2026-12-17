@@ -1044,8 +1044,18 @@ async fn handle(data: Data, stream: &mut Connection) {
                         log::warn!("Ignoring empty id write over IPC");
                         updated = false;
                     } else {
+                        let changed = Config::get_id() != value;
                         Config::set_key_confirmed(false);
                         Config::set_id(&value);
+                        // ProDesk: register the new ID with the server right away.
+                        // (Toggling "stop-service" instead would uninstall the Windows
+                        // service and kill every ProDesk process.)
+                        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                        if changed {
+                            RendezvousMediator::restart();
+                        }
+                        #[cfg(any(target_os = "android", target_os = "ios"))]
+                        let _ = changed;
                     }
                 } else if name == "temporary-password" {
                     password::update_temporary_password();

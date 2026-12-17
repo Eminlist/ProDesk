@@ -9,6 +9,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/formatter/id_formatter.dart';
+import 'package:flutter_hbb/desktop/pages/prodesk_home.dart'
+    show prodeskSaveIdentity;
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/main.dart';
@@ -4359,8 +4361,8 @@ Widget? buildAvatarWidget({
 }
 
 
-/// ProDesk: gives this device a new random 6-digit ID and restarts the
-/// sharing service, so the session is closed and opened with the new ID.
+/// ProDesk: gives this device a new random 6-digit ID; the sharing service
+/// registers it with the server.
 Future<bool> prodeskNewId() async {
   final id = (100000 + Random.secure().nextInt(900000)).toString();
   final ok = await bind.mainProdeskSetId(id: id);
@@ -4370,12 +4372,14 @@ Future<bool> prodeskNewId() async {
       await gFFI.serverModel.stopService();
       await Future.delayed(const Duration(seconds: 1));
       await gFFI.serverModel.startService();
-    } else {
-      await bind.mainSetOption(key: kOptionStopService, value: 'Y');
-      await Future.delayed(const Duration(seconds: 1));
-      await bind.mainSetOption(key: kOptionStopService, value: '');
     }
+    // Desktop: the core re-registers the new ID by itself. Never toggle
+    // "stop-service" here: on Windows that removes the service, kills every
+    // ProDesk process and restarts the app (tray icons pile up, ID reverts).
+    await Future.delayed(const Duration(milliseconds: 500));
     await gFFI.serverModel.fetchID();
+    // Save at once, so a restart cannot bring the old ID back.
+    await prodeskSaveIdentity();
   } catch (e) {
     debugPrint('prodeskNewId: $e');
   }

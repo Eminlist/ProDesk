@@ -411,9 +411,11 @@ class _GeneralState extends State<_General> {
   void initState() {
     super.initState();
     // ProDesk: the service is always on; never show it as stopped.
+    // (Never call start_service here: on Windows it reinstalls the service,
+    // kills every ProDesk process and restarts the app. The home page repairs
+    // a stuck "stopped" flag once at start.)
     if (!isWeb && serviceStop.value) {
       serviceStop.value = false;
-      start_service(true);
     }
   }
 

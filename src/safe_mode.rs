@@ -64,9 +64,9 @@ pub fn prepare_if_armed() {
         )
         && run("bcdedit", &["/set", "{current}", "safeboot", "network"]);
     if ok {
-        log::info!("Safe mode restart prepared");
+        hbb_common::log::info!("Safe mode restart prepared");
     } else {
-        log::error!("Safe mode restart could not be prepared; restarting normally");
+        hbb_common::log::error!("Safe mode restart could not be prepared; restarting normally");
         let _ = run("bcdedit", &["/deletevalue", "{current}", "safeboot"]);
         let _ = run(
             "reg",

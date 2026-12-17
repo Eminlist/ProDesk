@@ -3824,7 +3824,7 @@ impl LoginConfigHandler {
         if display_name.is_empty() {
             display_name = crate::username();
         }
-        let display_name = display_name
+        let mut display_name = display_name
             .split_whitespace()
             .map(|word| {
                 word.chars()

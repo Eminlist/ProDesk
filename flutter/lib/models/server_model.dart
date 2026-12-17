@@ -162,6 +162,8 @@ class ServerModel with ChangeNotifier {
         _connectStatus = statusNum;
         notifyListeners();
       }
+      // ProDesk: keep the shown ID current on every page (not only Share screen).
+      if (isAndroid) await fetchID();
 
       if (desktopType == DesktopType.cm) {
         final res = await bind.cmCheckClientsLength(length: _clients.length);
@@ -456,7 +458,17 @@ class ServerModel with ChangeNotifier {
       await checkFloatingWindowPermission();
     }
     await startService();
+    // After an update Android switches the input (accessibility) permission
+    // off. Open its settings page once per start so it is one tap to re-enable.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (!_inputOk && !_prodeskAskedInput) {
+        _prodeskAskedInput = true;
+        AndroidPermissionManager.startAction(kActionAccessibilitySettings);
+      }
+    });
   }
+
+  bool _prodeskAskedInput = false;
 
   /// Start the screen sharing service.
   Future<void> startService() async {

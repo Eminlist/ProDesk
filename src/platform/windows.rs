@@ -1670,7 +1670,7 @@ pub fn install_me(options: &str, path: String, silent: bool, debug: bool) -> Res
     if get_windows_installer_state(&installed_subkey)? == Some(true) {
         bail!("Cannot install the EXE package over an existing MSI installation");
     }
-    let uninstall_str = get_uninstall(false, false)?;
+    let uninstall_str = get_uninstall(false, false, false)?;
     let mut path = path.trim_end_matches('\\').to_owned();
     let (subkey, _path, start_menu, exe) = get_default_install_info();
     let mut exe = exe;
@@ -1912,7 +1912,7 @@ fn get_before_uninstall(kill_self: bool) -> ResultType<String> {
 /// The `uninstall_printer` parameter determines whether the command to uninstall the remote printer
 /// is included in the generated uninstall script. If `uninstall_printer` is `false`, the printer
 /// related command is omitted from the script.
-fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String> {
+fn get_uninstall(kill_self: bool, uninstall_printer: bool, purge: bool) -> ResultType<String> {
     let (subkey, path, start_menu, _) = get_install_info();
     let installer_state = get_windows_installer_state(&subkey)?;
     if let Some(product_code) = get_msi_product_code(&subkey, installer_state)? {
@@ -1932,6 +1932,22 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String>
             }
         }
     }
+    // ProDesk: a real uninstall (not an update/reinstall) also removes every folder
+    // and registry key the program left on the computer.
+    let app_name = crate::get_app_name();
+    let purge_cmds = format!(
+        "
+    if exist \"%APPDATA%\\{app_name}\" rd /s /q \"%APPDATA%\\{app_name}\"
+    if exist \"%LOCALAPPDATA%\\{app_name}\" rd /s /q \"%LOCALAPPDATA%\\{app_name}\"
+    if exist \"%LOCALAPPDATA%\\ProDeskData\" rd /s /q \"%LOCALAPPDATA%\\ProDeskData\"
+    if exist \"%TEMP%\\ProDesk_Portable\" rd /s /q \"%TEMP%\\ProDesk_Portable\"
+    if exist \"%PROGRAMDATA%\\{app_name}\" rd /s /q \"%PROGRAMDATA%\\{app_name}\"
+    if exist \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\"
+    if exist \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\"
+    reg delete HKCU\\Software\\{app_name} /f
+    reg delete HKLM\\Software\\{app_name} /f
+    "
+    );
     Ok(format!(
         "
     {before_uninstall}
@@ -1943,18 +1959,11 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String>
     if exist \"{start_menu}\" rd /s /q \"{start_menu}\"
     if exist \"%PUBLIC%\\Desktop\\{app_name}.lnk\" del /f /q \"%PUBLIC%\\Desktop\\{app_name}.lnk\"
     if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\"
-    if exist \"%APPDATA%\\{app_name}\" rd /s /q \"%APPDATA%\\{app_name}\"
-    if exist \"%LOCALAPPDATA%\\{app_name}\" rd /s /q \"%LOCALAPPDATA%\\{app_name}\"
-    if exist \"%LOCALAPPDATA%\\ProDeskData\" rd /s /q \"%LOCALAPPDATA%\\ProDeskData\"
-    if exist \"%TEMP%\\ProDesk_Portable\" rd /s /q \"%TEMP%\\ProDesk_Portable\"
-    if exist \"%PROGRAMDATA%\\{app_name}\" rd /s /q \"%PROGRAMDATA%\\{app_name}\"
-    if exist \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\"
-    if exist \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\"
-    reg delete HKCU\\Software\\{app_name} /f
-    reg delete HKLM\\Software\\{app_name} /f
+    {purge_cmds}
     ",
         before_uninstall=get_before_uninstall(kill_self)?,
         uninstall_amyuni_idd=get_uninstall_amyuni_idd(),
+        purge_cmds = if purge { purge_cmds } else { String::new() },
         app_name = crate::get_app_name(),
     ))
 }
@@ -1978,7 +1987,7 @@ pub fn uninstall_me(kill_self: bool) -> ResultType<()> {
             }
         }
     }
-    run_cmds(get_uninstall(kill_self, true)?, true, "uninstall")
+    run_cmds(get_uninstall(kill_self, true, true)?, true, "uninstall")
 }
 
 fn write_vbs(cmds: String, tip: &str) -> ResultType<PathBuf> {

@@ -419,7 +419,7 @@ impl Client {
     async fn _start(
         peer: &str,
         key: &str,
-        token: &str,
+        _token: &str,
         conn_type: ConnType,
         interface: impl Interface,
     ) -> ResultType<(
@@ -466,6 +466,11 @@ impl Client {
             ));
         }
 
+        // ProDesk: the server is the open-source hbbs, which ignores the account token.
+        // A token makes the client wait for a key exchange that hbbs never sends, so every
+        // connection from a logged-in device failed with "Failed to secure tcp: deadline
+        // has elapsed".
+        let token = "";
         let other_server = interface.get_lch().read().unwrap().other_server.clone();
         let (peer, other_server, key, token) = if let Some((a, b, c)) = other_server.as_ref() {
             (a.as_ref(), b.as_ref(), c.as_ref(), "")

@@ -436,6 +436,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   late final AnimationController _spin;
   bool _connecting = false;
   String? _updateUrl;
+  Timer? _identityTimer;
   bool _clearConnect = bind.mainGetLocalOption(key: 'prodesk-clear-connect') == 'Y';
 
   @override
@@ -463,6 +464,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
       await prodeskRestoreIdentity();
       await prodeskEnsurePassword();
       await prodeskSaveIdentity();
+      // If the server ever forces a new ID, remember it instead of restoring
+      // the stale one at the next start (that caused an ID that kept changing).
+      _identityTimer = Timer.periodic(
+          const Duration(seconds: 20), (_) => prodeskSaveIdentity());
       // If the server forces a new ID (collision), remember the new one.
       _idWatch = Timer.periodic(
           const Duration(seconds: 10), (_) => prodeskSaveIdentity());
@@ -488,6 +493,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
   @override
   void dispose() {
+    _identityTimer?.cancel();
     _idWatch?.cancel();
     _spin.dispose();
     _anim.dispose();
@@ -805,12 +811,6 @@ class _ProDeskHomeState extends State<ProDeskHome>
               [
                 iconBtn(Icons.copy, pt('Kopyala'), () {
                   if (v.text.isNotEmpty) prodeskCopy(v.text);
-                }),
-                iconBtn(Icons.refresh, pt('ID dəyiş'), () async {
-                  if (await prodeskNewId()) {
-                    model.serverId.text = (await bind.mainGetMyId()).trim();
-                    await prodeskSaveIdentity();
-                  }
                 }),
               ]),
         ),

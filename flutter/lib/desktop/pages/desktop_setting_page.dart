@@ -426,6 +426,12 @@ class _GeneralState extends State<_General> {
       controller: scrollController,
       children: [
         if (!isWeb) service(),
+        if (!isWeb)
+          _Card(title: 'ID', children: [
+            _Button('Change ID', () async {
+              await prodeskNewId();
+            }),
+          ]),
         theme(),
         _Card(title: 'Language', children: [language()]),
         if (!isWeb) hwcodec(),

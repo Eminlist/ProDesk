@@ -614,7 +614,9 @@ class ServerModel with ChangeNotifier {
   /// ProDesk: 3 seconds after a connection is accepted the connection window
   /// shrinks to the small "ProDesk™" mark (Windows) or minimizes.
   void _startCmHideTimer() {
-    cmHiddenTimer?.cancel();
+    // Client state refreshes call this again and again: never restart a
+    // pending timer, or the window would never get hidden.
+    if (cmHiddenTimer != null) return;
     cmHiddenTimer = Timer(const Duration(seconds: 3), () {
       if (!hideCm) {
         if (isWindows) {

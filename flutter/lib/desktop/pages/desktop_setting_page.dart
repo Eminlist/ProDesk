@@ -407,6 +407,16 @@ class _GeneralState extends State<_General> {
   final RxBool serviceStop =
       isWeb ? RxBool(false) : Get.find<RxBool>(tag: 'stop-service');
   RxBool serviceBtnEnabled = true.obs;
+  @override
+  void initState() {
+    super.initState();
+    // ProDesk: the service is always on; never show it as stopped.
+    if (!isWeb && serviceStop.value) {
+      serviceStop.value = false;
+      start_service(true);
+    }
+  }
+
   final GlobalKey _minToolbarOptionKey = GlobalKey();
 
   @override

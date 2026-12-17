@@ -455,6 +455,11 @@ class _ProDeskHomeState extends State<ProDeskHome>
       } else if (bind.mainGetOption(key: kOptionStopService) == 'Y') {
         await bind.mainSetOption(key: kOptionStopService, value: '');
       }
+      // The settings page reads this flag, so it must never stay "stopped".
+      if (!Platform.isAndroid &&
+          Get.isRegistered<RxBool>(tag: 'stop-service')) {
+        Get.find<RxBool>(tag: 'stop-service').value = false;
+      }
       await prodeskRestoreIdentity();
       await prodeskEnsurePassword();
       await prodeskSaveIdentity();

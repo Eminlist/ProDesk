@@ -3,7 +3,6 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
-import 'package:flutter_hbb/desktop/pages/prodesk_home.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -117,12 +116,6 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
                       Theme.of(context).brightness == Brightness.dark
                           ? ThemeMode.light
                           : ThemeMode.dark),
-                  isClose: false,
-                ),
-                ActionIcon(
-                  message: 'Parol',
-                  icon: Icons.key,
-                  onTap: showProDeskPasswordDialog,
                   isClose: false,
                 ),
                 Offstage(

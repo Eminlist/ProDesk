@@ -68,7 +68,7 @@ lazy_static::lazy_static! {
     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
-    pub static ref APP_NAME: RwLock<String> = RwLock::new("A-Service_Remote".to_owned());
+    pub static ref APP_NAME: RwLock<String> = RwLock::new("ProDesk".to_owned());
     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
@@ -466,6 +466,15 @@ pub fn get_online_state() -> i64 {
 }
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+/// True when the program was started from the file named "...portable...".
+/// The packer passes its own file name in `RUSTDESK_APPNAME` to the program and all its children.
+#[cfg(windows)]
+pub fn is_portable_run() -> bool {
+    std::env::var("RUSTDESK_APPNAME")
+        .map(|v| v.to_lowercase().contains("portable"))
+        .unwrap_or(false)
+}
+
 fn patch(path: PathBuf) -> PathBuf {
     if let Some(_tmp) = path.to_str() {
         #[cfg(windows)]
@@ -951,6 +960,15 @@ impl Config {
             let org = "".to_owned();
             #[cfg(target_os = "macos")]
             let org = ORG.read().unwrap().clone();
+            // ProDesk portable: settings live only in the Windows temp folder (nothing is kept).
+            #[cfg(windows)]
+            if is_portable_run() {
+                let mut path = std::env::temp_dir();
+                path.push("ProDesk_Portable");
+                path.push("config");
+                path.push(p);
+                return path;
+            }
             // /var/root for root
             if let Some(project) =
                 directories_next::ProjectDirs::from("", &org, &APP_NAME.read().unwrap())
@@ -1207,11 +1225,7 @@ impl Config {
     fn get_auto_id() -> Option<String> {
         #[cfg(any(target_os = "android", target_os = "ios"))]
         {
-            return Some(
-                rand::thread_rng()
-                    .gen_range(1_000_000_000..2_000_000_000)
-                    .to_string(),
-            );
+            return Some(rand::thread_rng().gen_range(100_000..1_000_000).to_string());
         }
 
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1222,6 +1236,8 @@ impl Config {
                     id = (id << 8) | (*x as u32);
                 }
                 id &= 0x1FFFFFFF;
+                // ProDesk: 6-digit IDs (the server rejects shorter ones).
+                let id = 100_000 + id % 900_000;
                 log::info!("Generated id {}", id);
                 Some(id.to_string())
             } else {
@@ -1360,7 +1376,8 @@ impl Config {
 
     pub fn get_id() -> String {
         let mut id = CONFIG.read().unwrap().id.clone();
-        if id.is_empty() {
+        // ProDesk: the server rejects IDs shorter than 6 characters, so replace old short ones.
+        if id.is_empty() || id.len() < 6 {
             if let Some(tmp) = Config::gen_id() {
                 id = tmp;
                 Config::set_id(&id);
@@ -1452,7 +1469,7 @@ impl Config {
         // to-do: how about if one ip register a lot of ids?
         let id = Self::get_id();
         let mut rng = rand::thread_rng();
-        let new_id = rng.gen_range(1_000_000_000..2_000_000_000).to_string();
+        let new_id = rng.gen_range(100_000..1_000_000).to_string();
         Config::set_id(&new_id);
         log::info!("id updated from {} to {}", id, new_id);
     }
@@ -2520,10 +2537,7 @@ impl UserDefaultConfig {
 
     pub fn get(&self, key: &str) -> String {
         match key {
-            #[cfg(any(target_os = "android", target_os = "ios"))]
             keys::OPTION_VIEW_STYLE => self.get_string(key, "adaptive", vec!["original"]),
-            #[cfg(not(any(target_os = "android", target_os = "ios")))]
-            keys::OPTION_VIEW_STYLE => self.get_string(key, "original", vec!["adaptive"]),
             keys::OPTION_KEYBOARD_MODE => {
                 self.get_string(key, "map", vec!["legacy", "translate"])
             }

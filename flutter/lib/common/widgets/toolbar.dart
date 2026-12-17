@@ -8,6 +8,7 @@ import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/dialog.dart';
 import 'package:flutter_hbb/common/widgets/login.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/pages/prodesk_home.dart' show pt;
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
@@ -674,6 +675,18 @@ List<TTextMenu> toolbarControls(BuildContext context, String id, FFI ffi) {
           child: Text(translate('Restart remote device')),
           onPressed: () =>
               showRestartRemoteDevice(pi, id, sessionId, ffi.dialogManager),
+          actionId: kShortcutActionRestartRemote),
+    );
+  }
+  // restart in safe mode (Windows only, needs the Setup version on the other side)
+  if (isDefaultConn &&
+      perms['restart'] != false &&
+      pi.platform == kPeerPlatformWindows) {
+    v.add(
+      TTextMenu(
+          child: Text(pt('Təhlükəsiz rejimdə yenidən başlat')),
+          onPressed: () =>
+              prodeskSafeRestart(pi, id, sessionId, ffi.dialogManager),
           actionId: kShortcutActionRestartRemote),
     );
   }

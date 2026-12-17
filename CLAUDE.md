@@ -1,4 +1,7 @@
-# CLAUDE.md — A-Desk
+# CLAUDE.md — ProDesk™
+
+## Name rule (mandatory)
+- The program is called **ProDesk™** everywhere the user can see it (UI, files, installer, texts, workflows). Never use "A-Desk", "A-Service" or "RustDesk" in visible names, except the license notice required by AGPL.
 
 ## Talking to Emin
 - Reply in Azerbaijani only. Emin is not a programmer and has no coding knowledge: plain words, no jargon.

@@ -16,6 +16,7 @@ import 'package:flutter_hbb/desktop/screen/desktop_port_forward_screen.dart';
 import 'package:flutter_hbb/desktop/screen/desktop_remote_screen.dart';
 import 'package:flutter_hbb/desktop/screen/desktop_terminal_screen.dart';
 import 'package:flutter_hbb/desktop/widgets/refresh_wrapper.dart';
+import 'package:flutter_hbb/models/model.dart' show prodeskShowSessionWindow;
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/multi_window_manager.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -155,6 +156,9 @@ void runMainApp(bool startService) async {
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     // Restore the location of the main window before window hide or show.
     await restoreWindowPosition(WindowType.Main);
+    // ProDesk: the main window always opens small.
+    await windowManager.setMinimumSize(const Size(380, 460));
+    await windowManager.setSize(const Size(380, 460));
     // Check the startup argument, if we successfully handle the argument, we keep the main window hidden.
     final handledByUniLinks = await initUniLinks();
     debugPrint("handled by uni links: $handledByUniLinks");
@@ -169,7 +173,8 @@ void runMainApp(bool startService) async {
     windowManager.setOpacity(1);
     windowManager.setTitle(getWindowName());
     // Do not use `windowManager.setResizable()` here.
-    setResizable(!bind.isIncomingOnly());
+    // ProDesk: the main window has a fixed size (no resize, no maximize).
+    setResizable(false);
   });
 }
 
@@ -279,7 +284,13 @@ void runMultiWindow(
       exit(0);
   }
   // show window from hidden status
-  WindowController.fromWindowId(kWindowId!).show();
+  if (isWindows && appType == kAppTypeDesktopRemote) {
+    // ProDesk: stay hidden while connecting (the small main window spins its
+    // logo); the window is shown on the first peer info / message, or after 25 s.
+    Timer(const Duration(seconds: 25), prodeskShowSessionWindow);
+  } else {
+    WindowController.fromWindowId(kWindowId!).show();
+  }
 }
 
 void runConnectionManagerScreen() async {
@@ -303,6 +314,43 @@ void runConnectionManagerScreen() async {
 
 bool _isCmReadyToShow = false;
 
+/// ProDesk: once a connection is accepted, the connection window shrinks to a
+/// tiny, faint "ProDesk™" mark just above the taskbar clock (bottom right).
+Future<void> showProDeskBadge() async {
+  if (!isWindows || gFFI.serverModel.proBadge) return;
+  try {
+    gFFI.serverModel.setProBadge(true);
+    const w = 96.0, h = 26.0;
+    await windowManager.setAlwaysOnTop(true);
+    await windowManager.setSkipTaskbar(true);
+    await windowManager.setSize(const Size(w, h));
+    final view = WidgetsBinding.instance.platformDispatcher.views.first;
+    final screen = view.display.size / view.display.devicePixelRatio;
+    // about 1 cm above the clock: taskbar (40) + 38
+    await windowManager
+        .setPosition(Offset(screen.width - w - 14, screen.height - 40 - 38 - h));
+    await windowManager.setOpacity(0.45);
+    await windowManager.setIgnoreMouseEvents(true);
+    await windowManager.show();
+  } catch (e) {
+    debugPrint('showProDeskBadge: $e');
+  }
+}
+
+Future<void> _resetProDeskBadge() async {
+  if (!gFFI.serverModel.proBadge) return;
+  gFFI.serverModel.setProBadge(false);
+  try {
+    await windowManager.setIgnoreMouseEvents(false);
+    await windowManager.setSkipTaskbar(false);
+    await windowManager.setOpacity(1);
+    await windowManager.setSizeAlignment(
+        kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+  } catch (e) {
+    debugPrint('_resetProDeskBadge: $e');
+  }
+}
+
 showCmWindow({bool isStartup = false}) async {
   if (isStartup) {
     WindowOptions windowOptions = getHiddenTitleBarWindowOptions(
@@ -319,6 +367,7 @@ showCmWindow({bool isStartup = false}) async {
         kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
     _isCmReadyToShow = true;
   } else if (_isCmReadyToShow) {
+    await _resetProDeskBadge();
     if (await windowManager.getOpacity() != 1) {
       await windowManager.setOpacity(1);
       await windowManager.focus();
@@ -341,6 +390,7 @@ hideCmWindow({bool isStartup = false}) async {
     await windowManager.hide();
     _isCmReadyToShow = true;
   } else if (_isCmReadyToShow) {
+    await _resetProDeskBadge();
     if (await windowManager.getOpacity() != 0) {
       await windowManager.setOpacity(0);
       bind.mainHideDock();

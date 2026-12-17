@@ -22,7 +22,7 @@ typedef PopupMenuEntryBuilder = Future<List<mod_menu.PopupMenuEntry<String>>>
 
 enum PeerUiType { grid, tile, list }
 
-final peerCardUiType = PeerUiType.grid.obs;
+final peerCardUiType = PeerUiType.list.obs;
 
 bool? hideUsernameOnCard;
 
@@ -1086,9 +1086,6 @@ class RecentPeerCard extends BasePeerCard {
 
     final menuItems = await _buildConnectionMenuItems(context);
     menuItems.add(MenuEntryDivider());
-    if (isWindows) {
-      menuItems.add(_createShortCutAction(peer.id));
-    }
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
     }
@@ -1129,9 +1126,6 @@ class FavoritePeerCard extends BasePeerCard {
       BuildContext context) async {
     final menuItems = await _buildConnectionMenuItems(context);
     menuItems.add(MenuEntryDivider());
-    if (isWindows) {
-      menuItems.add(_createShortCutAction(peer.id));
-    }
     if (isMobile || isDesktop || isWebDesktop) {
       menuItems.add(_renameAction(peer.id));
     }
@@ -1172,9 +1166,6 @@ class DiscoveredPeerCard extends BasePeerCard {
     final menuItems = await _buildConnectionMenuItems(context);
     menuItems.add(MenuEntryDivider());
     menuItems.add(_wolAction(peer.id));
-    if (isWindows) {
-      menuItems.add(_createShortCutAction(peer.id));
-    }
 
     if (!favs.contains(peer.id)) {
       menuItems.add(_addFavAction(peer.id));
@@ -1209,9 +1200,6 @@ class AddressBookPeerCard extends BasePeerCard {
       BuildContext context) async {
     final menuItems = await _buildConnectionMenuItems(context);
     menuItems.add(MenuEntryDivider());
-    if (isWindows) {
-      menuItems.add(_createShortCutAction(peer.id));
-    }
     if (gFFI.abModel.current.canWrite()) {
       if (isMobile || isDesktop || isWebDesktop) {
         menuItems.add(_renameAction(peer.id));
@@ -1347,9 +1335,6 @@ class MyGroupPeerCard extends BasePeerCard {
     final menuItems = await _buildConnectionMenuItems(context);
     if (isWindows || gFFI.userModel.userName.isNotEmpty) {
       menuItems.add(MenuEntryDivider());
-    }
-    if (isWindows) {
-      menuItems.add(_createShortCutAction(peer.id));
     }
     // menuItems.add(MenuEntryDivider());
     // menuItems.add(_renameAction(peer.id));

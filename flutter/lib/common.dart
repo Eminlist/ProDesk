@@ -248,7 +248,7 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
 class MyTheme {
   MyTheme._();
 
-  static const Color grayBg = Color(0xFFEFEFF2);
+  static const Color grayBg = Color(0xFFFFFFFF);
   static const Color accent = Color(0xFF0071FF);
   static const Color accent50 = Color(0x770071FF);
   static const Color accent80 = Color(0xAA0071FF);
@@ -472,8 +472,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: Color(0xFF000000),
+    dialogBackgroundColor: Color(0xFF0B0B0B),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -1020,11 +1020,17 @@ makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
   });
 }
 
+OverlayEntry? _prodeskToastEntry;
+
 void showToast(String text,
     {Duration timeout = const Duration(seconds: 3),
     Alignment alignment = const Alignment(0.0, 0.8)}) {
   final overlayState = globalKey.currentState?.overlay;
   if (overlayState == null) return;
+  // ProDesk: only one message at a time, so texts never overlap.
+  try {
+    _prodeskToastEntry?.remove();
+  } catch (_) {}
   final entry = OverlayEntry(builder: (context) {
     return IgnorePointer(
         child: Align(
@@ -1048,9 +1054,12 @@ void showToast(String text,
               ),
             )));
   });
+  _prodeskToastEntry = entry;
   overlayState.insert(entry);
   Future.delayed(timeout, () {
-    entry.remove();
+    try {
+      entry.remove();
+    } catch (_) {}
   });
 }
 
@@ -2592,6 +2601,16 @@ connectMainDesktop(String id,
         isSharedPassword: isSharedPassword,
         forceRelay: forceRelay);
   }
+  // ProDesk: after connecting, the main window goes to the tray (next to the clock).
+  try {
+    if (isWindows &&
+        Get.isRegistered<RxBool>(tag: 'stop-service') &&
+        !Get.find<RxBool>(tag: 'stop-service').value) {
+      await windowManager.hide();
+    }
+  } catch (e) {
+    debugPrint('hide to tray failed: $e');
+  }
 }
 
 /// Connect to a peer with [id].
@@ -3061,7 +3080,7 @@ int versionCmp(String v1, String v2) {
 }
 
 String getWindowName({WindowType? overrideType}) {
-  final name = bind.mainGetAppNameSync();
+  final name = 'ProDesk';
   switch (overrideType ?? kWindowType) {
     case WindowType.Main:
       return name;
@@ -3771,6 +3790,9 @@ Color? disabledTextColor(BuildContext context, bool enabled) {
 }
 
 Widget loadPowered(BuildContext context) {
+  // ProDesk: no "powered by" line.
+  return SizedBox.shrink();
+  // ignore: dead_code
   if (bind.mainGetBuildinOption(key: "hide-powered-by-me") == 'Y') {
     return SizedBox.shrink();
   }
@@ -4334,4 +4356,28 @@ Widget? buildAvatarWidget({
       errorBuilder: (_, __, ___) => fallback ?? SizedBox.shrink(),
     ),
   );
+}
+
+
+/// ProDesk: gives this device a new random 6-digit ID and restarts the
+/// sharing service, so the session is closed and opened with the new ID.
+Future<bool> prodeskNewId() async {
+  final id = (100000 + Random.secure().nextInt(900000)).toString();
+  final ok = await bind.mainProdeskSetId(id: id);
+  if (!ok) return false;
+  try {
+    if (isAndroid) {
+      await gFFI.serverModel.stopService();
+      await Future.delayed(const Duration(seconds: 1));
+      await gFFI.serverModel.startService();
+    } else {
+      await bind.mainSetOption(key: kOptionStopService, value: 'Y');
+      await Future.delayed(const Duration(seconds: 1));
+      await bind.mainSetOption(key: kOptionStopService, value: '');
+    }
+    await gFFI.serverModel.fetchID();
+  } catch (e) {
+    debugPrint('prodeskNewId: $e');
+  }
+  return true;
 }

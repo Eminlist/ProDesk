@@ -34,6 +34,11 @@ class ServerModel with ChangeNotifier {
   bool _clipboardOk = false;
   bool _showElevation = false;
   bool hideCm = false;
+  bool proBadge = false;
+  void setProBadge(bool v) {
+    proBadge = v;
+    notifyListeners();
+  }
   int _connectStatus = 0; // Rendezvous Server status
   String _verificationMethod = "";
   String _temporaryPasswordLength = "";
@@ -157,6 +162,8 @@ class ServerModel with ChangeNotifier {
         _connectStatus = statusNum;
         notifyListeners();
       }
+      // ProDesk: keep the shown ID current on every page (not only Share screen).
+      if (isAndroid) await fetchID();
 
       if (desktopType == DesktopType.cm) {
         final res = await bind.cmCheckClientsLength(length: _clients.length);
@@ -402,12 +409,7 @@ class ServerModel with ChangeNotifier {
       }
     } else {
       if (isAndroid) {
-        try {
-          await AndroidDocuments.requireLogFolder();
-          await showAndroidFileTransferSetup(gFFI);
-        } catch (_) {
-          debugPrint('Folder setup failed; continuing service startup');
-        }
+        await _prodeskPrepareFolders();
       }
       await checkRequestNotificationPermission();
       if (bind.mainGetLocalOption(key: kOptionDisableFloatingWindow) != 'Y') {
@@ -437,6 +439,36 @@ class ServerModel with ChangeNotifier {
       }
     }
   }
+
+  /// ProDesk: no folder pickers; the app's own folder is used automatically.
+  Future<void> _prodeskPrepareFolders() async {
+    try {
+      await AndroidDocuments.workspace(share: true);
+    } catch (_) {
+      debugPrint('Workspace setup failed; continuing service startup');
+    }
+  }
+
+  /// ProDesk: starts the sharing service on Android without any questions.
+  Future<void> autoStartService() async {
+    if (!isAndroid || _isStart) return;
+    await _prodeskPrepareFolders();
+    await checkRequestNotificationPermission();
+    if (bind.mainGetLocalOption(key: kOptionDisableFloatingWindow) != 'Y') {
+      await checkFloatingWindowPermission();
+    }
+    await startService();
+    // After an update Android switches the input (accessibility) permission
+    // off. Open its settings page once per start so it is one tap to re-enable.
+    Future.delayed(const Duration(seconds: 5), () {
+      if (!_inputOk && !_prodeskAskedInput) {
+        _prodeskAskedInput = true;
+        AndroidPermissionManager.startAction(kActionAccessibilitySettings);
+      }
+    });
+  }
+
+  bool _prodeskAskedInput = false;
 
   /// Start the screen sharing service.
   Future<void> startService() async {
@@ -548,6 +580,7 @@ class ServerModel with ChangeNotifier {
           }
           _clients[index].authorized = true;
           _clients[index].privacyMode = client.privacyMode;
+          if (isDesktop) _startCmHideTimer();
         }
       } else {
         final index = _clients.indexWhere((c) => c.id == client.id);
@@ -578,6 +611,24 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  /// ProDesk: 3 seconds after a connection is accepted the connection window
+  /// shrinks to the small "ProDesk™" mark (Windows) or minimizes.
+  void _startCmHideTimer() {
+    // Client state refreshes call this again and again: never restart a
+    // pending timer, or the window would never get hidden.
+    if (cmHiddenTimer != null) return;
+    cmHiddenTimer = Timer(const Duration(seconds: 3), () {
+      if (!hideCm) {
+        if (isWindows) {
+          showProDeskBadge();
+        } else {
+          windowManager.minimize();
+        }
+      }
+      cmHiddenTimer = null;
+    });
+  }
+
   void _addTab(Client client) {
     tabController.add(TabInfo(
         key: client.id.toString(),
@@ -589,12 +640,7 @@ class ServerModel with ChangeNotifier {
       if (!hideCm) windowOnTop(null);
     });
     // Only do the hidden task when on Desktop.
-    if (client.authorized && isDesktop) {
-      cmHiddenTimer = Timer(const Duration(seconds: 3), () {
-        if (!hideCm) windowManager.minimize();
-        cmHiddenTimer = null;
-      });
-    }
+    if (client.authorized && isDesktop) _startCmHideTimer();
     parent.target?.chatModel
         .updateConnIdOfKey(MessageKey(client.peerId, client.id));
   }
@@ -666,8 +712,7 @@ class ServerModel with ChangeNotifier {
         ),
         actions: [
           dialogButton("Dismiss", onPressed: cancel, isOutline: true),
-          if (approveMode != 'password')
-            dialogButton("Accept", onPressed: submit),
+          dialogButton("Accept", onPressed: submit),
         ],
         onSubmit: submit,
         onCancel: cancel,

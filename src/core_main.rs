@@ -43,6 +43,17 @@ fn finish_macos_update(result: hbb_common::ResultType<()>) -> Option<CoreMainAct
 /// If it returns [`Some`], the action determines whether to start the UI or report failure.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn core_main() -> Option<CoreMainAction> {
+    // ProDesk portable: a plain start wipes the temp settings of the previous run.
+    #[cfg(windows)]
+    if config::is_portable_run()
+        && std::env::args().count() == 1
+        && std::env::var_os("PRODESK_PORTABLE_FRESH").is_some()
+    {
+        std::env::remove_var("PRODESK_PORTABLE_FRESH");
+        let mut dir = std::env::temp_dir();
+        dir.push("ProDesk_Portable");
+        let _ = std::fs::remove_dir_all(dir);
+    }
     // Before global_init: with drm its is_x11() can read Config (allow-drm-capture), and Config
     // loads from a path named after the custom client's app name. global_init's first two steps
     // run first, for the custom client: its signature check uses libsodium, and the probe child
@@ -113,8 +124,9 @@ pub fn core_main() -> Option<CoreMainAction> {
         // Because `--server` process is the System user's process. We can't get the arguments in `check_process()`.
         // We can assume that self service running means the server is also running on Windows.
         #[cfg(target_os = "windows")]
-        let should_check_start_tray = crate::platform::is_self_service_running()
-            && crate::platform::is_cur_exe_the_installed();
+        // ProDesk: every copy (installed, service stopped, or portable) gets a tray icon,
+        // because closing the window only hides it to the tray.
+        let should_check_start_tray = true;
         if should_check_start_tray && !crate::check_process("--tray", true) {
             #[cfg(target_os = "linux")]
             hbb_common::allow_err!(crate::platform::check_autostart_config());
@@ -146,7 +158,11 @@ pub fn core_main() -> Option<CoreMainAction> {
         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
     }
     #[cfg(windows)]
-    if args.is_empty() && crate::platform::windows::auto_install_or_launch_installed() {
+    // ProDesk: a file named "...portable..." never installs itself, it just runs.
+    if args.is_empty()
+        && !config::is_portable_run()
+        && crate::platform::windows::auto_install_or_launch_installed()
+    {
         return None;
     }
     let click_setup = cfg!(windows) && args.is_empty() && crate::common::is_setup(&arg_exe);

@@ -1,0 +1,18 @@
+# ProDesk account server (registration, login, address book).
+# Runs next to the existing hbbs/hbbr containers on the same server.
+services:
+  prodesk-api:
+    image: lejianwen/rustdesk-api:latest
+    container_name: prodesk-api
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Baku
+      - RUSTDESK_API_LANG=en
+      - RUSTDESK_API_RUSTDESK_ID_SERVER=desk.protechtor.app:21116
+      - RUSTDESK_API_RUSTDESK_RELAY_SERVER=desk.protechtor.app:21117
+      - RUSTDESK_API_RUSTDESK_API_SERVER=http://desk.protechtor.app:21114
+      - RUSTDESK_API_APP_REGISTER=true
+    ports:
+      - "21114:21114"
+    volumes:
+      - ./data:/app/data

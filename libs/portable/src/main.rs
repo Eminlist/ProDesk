@@ -235,6 +235,7 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     let exe = std::env::current_exe().unwrap_or_default();
     let exe_name = exe.file_name().unwrap_or_default();
     // run executable
+    let args_empty = args.is_empty();
     let mut cmd = Command::new(path);
     cmd.args(args);
     #[cfg(windows)]
@@ -247,6 +248,18 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     }
 
     cmd.env(APPNAME_RUNTIME_ENV_KEY, exe_name);
+    if let Some(dir) = exe.parent() {
+        cmd.env("PRODESK_EXE_DIR", dir);
+    }
+    // Portable: the first start after a double click begins with a clean Temp folder.
+    if args_empty
+        && exe_name
+            .to_string_lossy()
+            .to_lowercase()
+            .contains("portable")
+    {
+        cmd.env("PRODESK_PORTABLE_FRESH", "1");
+    }
     if use_null_stdio() {
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())

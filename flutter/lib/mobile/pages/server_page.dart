@@ -528,7 +528,7 @@ class ServerInfo extends StatelessWidget {
                   icon: Icon(Icons.copy_outlined),
                   onPressed: () {
                     copyToClipboard(model.serverId.value.text.trim());
-                  })
+                  }),
             ]).marginOnly(left: 39, bottom: 10),
             // Password
             Row(children: [
@@ -818,13 +818,12 @@ class ConnectionManager extends StatelessWidget {
           onPressed: () {
             serverModel.sendLoginResponse(client, false);
           }).marginOnly(right: 15),
-      if (serverModel.approveMode != 'password')
-        ElevatedButton.icon(
-            icon: const Icon(Icons.check),
-            label: Text(translate("Accept")),
-            onPressed: () {
-              serverModel.sendLoginResponse(client, true);
-            }),
+      ElevatedButton.icon(
+          icon: const Icon(Icons.check),
+          label: Text(translate("Accept")),
+          onPressed: () {
+            serverModel.sendLoginResponse(client, true);
+          }),
     ]);
   }
 
@@ -841,13 +840,12 @@ class ConnectionManager extends StatelessWidget {
             onPressed: () {
               serverModel.handleVoiceCall(client, false);
             }).marginOnly(right: 15),
-        if (serverModel.approveMode != 'password')
-          ElevatedButton.icon(
-              icon: const Icon(Icons.check),
-              label: Text(translate("Accept")),
-              onPressed: () {
-                serverModel.handleVoiceCall(client, true);
-              }),
+        ElevatedButton.icon(
+            icon: const Icon(Icons.check),
+            label: Text(translate("Accept")),
+            onPressed: () {
+              serverModel.handleVoiceCall(client, true);
+            }),
       ])
     ];
   }

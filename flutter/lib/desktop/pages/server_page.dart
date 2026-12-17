@@ -176,13 +176,20 @@ class ConnectionManagerState extends State<ConnectionManager>
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
     pointerHandler(PointerEvent e) {
-      if (serverModel.cmHiddenTimer != null) {
-        serverModel.cmHiddenTimer!.cancel();
-        serverModel.cmHiddenTimer = null;
-        debugPrint("CM hidden timer has been canceled");
-      }
+      // ProDesk: the window always hides 3 seconds after the connection starts.
     }
 
+    if (serverModel.proBadge) {
+      return Container(
+        color: const Color(0xFF111111),
+        alignment: Alignment.center,
+        child: const Text(
+          'ProDesk™',
+          style: TextStyle(
+              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+        ),
+      );
+    }
     return serverModel.clients.isEmpty
         ? Column(
             children: [
@@ -1077,7 +1084,7 @@ class _CmControlPanel extends StatelessWidget {
         bind.mainGetBuildinOption(
                 key: kOptionHideElevateButtonInAcceptWindow) !=
             'Y';
-    final showAccept = model.approveMode != 'password';
+    final showAccept = true;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [

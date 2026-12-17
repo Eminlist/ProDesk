@@ -1943,6 +1943,15 @@ fn get_uninstall(kill_self: bool, uninstall_printer: bool) -> ResultType<String>
     if exist \"{start_menu}\" rd /s /q \"{start_menu}\"
     if exist \"%PUBLIC%\\Desktop\\{app_name}.lnk\" del /f /q \"%PUBLIC%\\Desktop\\{app_name}.lnk\"
     if exist \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\" del /f /q \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\{app_name} Tray.lnk\"
+    if exist \"%APPDATA%\\{app_name}\" rd /s /q \"%APPDATA%\\{app_name}\"
+    if exist \"%LOCALAPPDATA%\\{app_name}\" rd /s /q \"%LOCALAPPDATA%\\{app_name}\"
+    if exist \"%LOCALAPPDATA%\\ProDeskData\" rd /s /q \"%LOCALAPPDATA%\\ProDeskData\"
+    if exist \"%TEMP%\\ProDesk_Portable\" rd /s /q \"%TEMP%\\ProDesk_Portable\"
+    if exist \"%PROGRAMDATA%\\{app_name}\" rd /s /q \"%PROGRAMDATA%\\{app_name}\"
+    if exist \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\ServiceProfiles\\LocalService\\AppData\\Roaming\\{app_name}\"
+    if exist \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\" rd /s /q \"%WINDIR%\\System32\\config\\systemprofile\\AppData\\Roaming\\{app_name}\"
+    reg delete HKCU\\Software\\{app_name} /f
+    reg delete HKLM\\Software\\{app_name} /f
     ",
         before_uninstall=get_before_uninstall(kill_self)?,
         uninstall_amyuni_idd=get_uninstall_amyuni_idd(),
@@ -2038,7 +2047,7 @@ pub fn is_installed() -> bool {
     std::fs::metadata(exe).is_ok()
 }
 
-// A-Desk: the first plain launch installs the program in the background and opens
+// ProDesk: the first plain launch installs the program in the background and opens
 // the installed copy; later launches of a portable copy hand over to the installed one.
 // Returns true when this process has nothing more to do.
 pub fn auto_install_or_launch_installed() -> bool {

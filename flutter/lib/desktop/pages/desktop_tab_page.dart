@@ -3,6 +3,7 @@ import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
+import 'package:flutter_hbb/desktop/pages/prodesk_home.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -39,6 +40,7 @@ class DesktopTabPage extends StatefulWidget {
 
 class _DesktopTabPageState extends State<DesktopTabPage> {
   final tabController = DesktopTabController(tabType: DesktopTabType.main);
+  bool _bigWindow = false;
 
   _DesktopTabPageState() {
     RemoteCountState.init();
@@ -52,17 +54,25 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
         page: DesktopHomePage(
           key: const ValueKey(kTabLabelHomePage),
         )));
-    if (bind.isIncomingOnly()) {
-      tabController.onSelected = (key) {
-        if (key == kTabLabelHomePage) {
-          windowManager.setSize(getIncomingOnlyHomeSize());
-          setResizable(false);
-        } else {
-          windowManager.setSize(getIncomingOnlySettingsSize());
-          setResizable(true);
-        }
-      };
-    }
+    // Home stays a small neat window; Settings opens in a larger one.
+    // Also resize when a tab is opened (add() does not call onSelected).
+    tabController.state.listen((s) {
+      if (s.tabs.isEmpty) return;
+      final big = s.tabs[s.selected].key != kTabLabelHomePage;
+      if (big == _bigWindow) return;
+      _bigWindow = big;
+      windowManager.setMinimumSize(const Size(380, 460));
+      windowManager.setSize(big ? const Size(820, 620) : const Size(380, 460));
+    });
+    tabController.onSelected = (key) {
+      if (key == kTabLabelHomePage) {
+        windowManager.setMinimumSize(const Size(380, 460));
+        windowManager.setSize(const Size(380, 460));
+      } else {
+        windowManager.setMinimumSize(const Size(380, 460));
+        windowManager.setSize(const Size(820, 620));
+      }
+    };
   }
 
   @override
@@ -96,15 +106,35 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
             backgroundColor: Theme.of(context).colorScheme.background,
             body: DesktopTab(
               controller: tabController,
-              tail: Offstage(
-                offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
-                child: ActionIcon(
-                  message: 'Settings',
-                  icon: IconFont.menu,
-                  onTap: DesktopTabPage.onAddSetting,
+              showMaximize: false,
+              tail: Row(mainAxisSize: MainAxisSize.min, children: [
+                ActionIcon(
+                  message: pt('Tünd / açıq'),
+                  icon: Theme.of(context).brightness == Brightness.dark
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  onTap: () => MyTheme.changeDarkMode(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? ThemeMode.light
+                          : ThemeMode.dark),
                   isClose: false,
                 ),
-              ),
+                ActionIcon(
+                  message: 'Parol',
+                  icon: Icons.key,
+                  onTap: showProDeskPasswordDialog,
+                  isClose: false,
+                ),
+                Offstage(
+                  offstage: bind.isIncomingOnly() || bind.isDisableSettings(),
+                  child: ActionIcon(
+                    message: 'Ayarlar',
+                    icon: IconFont.menu,
+                    onTap: DesktopTabPage.onAddSetting,
+                    isClose: false,
+                  ),
+                ),
+              ]),
             )));
     return isMacOS || kUseCompatibleUiMode
         ? tabWidget

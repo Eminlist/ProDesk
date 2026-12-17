@@ -535,13 +535,15 @@ class ServerInfo extends StatelessWidget {
               const Icon(Icons.lock_outline, color: Colors.grey, size: iconSize)
                   .marginOnly(right: iconMarginRight),
               Text(
-                translate('One-time Password'),
+                showOneTime ? translate('One-time Password') : translate('Password'),
                 style: textStyleHeading,
               )
             ]),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text(
-                !showOneTime ? '-' : model.serverPasswd.value.text,
+                !showOneTime
+                    ? bind.mainGetLocalOption(key: 'prodesk-password')
+                    : model.serverPasswd.value.text,
                 style: textStyleValue,
               ),
               !showOneTime

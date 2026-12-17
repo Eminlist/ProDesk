@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common/shared_state.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/pages/prodesk_home.dart' show pt;
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 import 'package:flutter_hbb/models/peer_tab_model.dart';
@@ -1441,6 +1442,27 @@ void showRestartRemoteDevice(PeerInfo pi, String id, SessionID sessionId,
             onSubmit: () => close(true),
           ));
   if (res == true) bind.sessionRestartRemoteDevice(sessionId: sessionId);
+}
+
+/// ProDesk: restart the remote Windows device in safe mode with networking.
+void prodeskSafeRestart(PeerInfo pi, String id, SessionID sessionId,
+    OverlayDialogManager dialogManager) async {
+  final res = await dialogManager
+      .show<bool>((setState, close, context) => CustomAlertDialog(
+            title: Text(pt('Təhlükəsiz rejimdə yenidən başlat')),
+            content: Text(
+                '${pt('Uzaq cihaz təhlükəsiz rejimdə (şəbəkə ilə) yenidən başladılacaq. Növbəti yenidən başlatma normal olacaq. Davam edək?')}\n${pi.username}@${pi.hostname}($id)'),
+            actions: [
+              dialogButton('Cancel', onPressed: close, isOutline: true),
+              dialogButton('OK', onPressed: () => close(true)),
+            ],
+            onCancel: close,
+            onSubmit: () => close(true),
+          ));
+  if (res != true) return;
+  bind.sessionSendChat(sessionId: sessionId, text: '\u200Bprodesk-safe-restart');
+  await Future.delayed(const Duration(milliseconds: 800));
+  bind.sessionRestartRemoteDevice(sessionId: sessionId);
 }
 
 showSetOSPassword(

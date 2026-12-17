@@ -317,6 +317,9 @@ Future<void> prodeskManualUpdate() async {
 }
 
 const _kPt = <String, List<String>>{
+  'Qoşulma bitəndə müştəri kompüterindəki Emin qovluğu silinir': ['После завершения сеанса папка Emin на компьютере клиента удаляется', 'Bağlantı bitince müşteri bilgisayarındaki Emin klasörü silinir', 'When the session ends, the Emin folder on the client computer is deleted'],
+  'Təhlükəsiz rejimdə yenidən başlat': ['Перезагрузить в безопасном режиме', 'Güvenli modda yeniden başlat', 'Restart in safe mode'],
+  'Uzaq cihaz təhlükəsiz rejimdə (şəbəkə ilə) yenidən başladılacaq. Növbəti yenidən başlatma normal olacaq. Davam edək?': ['Удалённое устройство будет перезагружено в безопасном режиме (с сетью). Следующая перезагрузка будет обычной. Продолжить?', 'Uzak cihaz güvenli modda (ağ ile) yeniden başlatılacak. Bir sonraki yeniden başlatma normal olacak. Devam edilsin mi?', 'The remote device will restart in safe mode (with networking). The next restart will be normal. Continue?'],
   'Yeni versiya mövcuddur. Yeniləmək istəyirsiniz?': ['Есть новая версия. Скачать?', 'Yeni sürüm var. İndirelim mi?', 'A new version is available. Download it?'],
   'Sonra': ['Позже', 'Sonra', 'Later'],
   'Bəli': ['Да', 'Evet', 'Yes'],
@@ -517,6 +520,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   late final AnimationController _spin;
   bool _connecting = false;
   String? _updateUrl;
+  bool _clearConnect = bind.mainGetLocalOption(key: 'prodesk-clear-connect') == 'Y';
 
   @override
   void initState() {
@@ -663,6 +667,34 @@ class _ProDeskHomeState extends State<ProDeskHome>
               ),
             ),
           _connectRow(fg, card, border, muted),
+          Tooltip(
+            message: pt('Qoşulma bitəndə müştəri kompüterindəki Emin qovluğu silinir'),
+            child: InkWell(
+              onTap: () {
+                setState(() => _clearConnect = !_clearConnect);
+                bind.mainSetLocalOption(
+                    key: 'prodesk-clear-connect',
+                    value: _clearConnect ? 'Y' : '');
+              },
+              child: Row(children: [
+                SizedBox(
+                  width: 32,
+                  height: 28,
+                  child: Checkbox(
+                    value: _clearConnect,
+                    visualDensity: VisualDensity.compact,
+                    onChanged: (v) {
+                      setState(() => _clearConnect = v ?? false);
+                      bind.mainSetLocalOption(
+                          key: 'prodesk-clear-connect',
+                          value: _clearConnect ? 'Y' : '');
+                    },
+                  ),
+                ),
+                Text('Clear connect', style: TextStyle(color: muted, fontSize: 12)),
+              ]),
+            ),
+          ),
           ..._suggestionTiles(fg, card, border),
           const SizedBox(height: 10),
           _myCard(fg, card, border, muted),

@@ -677,6 +677,7 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         #[cfg(windows)]
         if is_server {
             crate::emin_folder::cleanup_leftover();
+            crate::safe_mode::on_start();
         }
     });
 

@@ -23,103 +23,18 @@ import 'package:webview_flutter/webview_flutter.dart';
 const _kPwOption = 'prodesk-password';
 const _kPwTimeOption = 'prodesk-password-time';
 
-const _kCssOption = 'prodesk-css';
-
-/// Reads Pro.css (next to the program) and applies the ID and password written
-/// in its "ID:" and "Parol:" lines. "XXXX" means "pick numbers for me": they
-/// are chosen once and written back into the file.
-Future<void> prodeskApplyCss() async {
-  if (!Platform.isWindows) return;
-  try {
-    // Pro.css lives next to the file the user started (Setup/Portable). The
-    // installed copy has no such hint, so the folder is remembered once.
-    var dir = Platform.environment['PRODESK_EXE_DIR'] ?? '';
-    if (dir.isNotEmpty) {
-      await bind.mainSetLocalOption(key: 'prodesk-css-dir', value: dir);
-    } else {
-      final saved = bind.mainGetLocalOption(key: 'prodesk-css-dir');
-      if (saved.isNotEmpty &&
-          await File('$saved${Platform.pathSeparator}Pro.css').exists()) {
-        dir = saved;
-      } else {
-        dir = File(Platform.resolvedExecutable).parent.path;
-      }
-    }
-    final file = File('$dir${Platform.pathSeparator}Pro.css');
-    if (!await file.exists()) {
-      await file.writeAsString(
-          await rootBundle.loadString('assets/prodesk_pro_template.css'));
-    }
-    var text = await file.readAsString();
-    // Without write access "XXXX" could not be remembered, so it is ignored.
-    var canWrite = true;
-    try {
-      await file.writeAsString(text);
-    } catch (_) {
-      canWrite = false;
-    }
-    final idRe = RegExp(r'^([ \t]*ID[ \t]*:[ \t]*)(\S+)',
-        multiLine: true, caseSensitive: false);
-    final pwRe = RegExp(r'^([ \t]*Parol[ \t]*:[ \t]*)(\S+)',
-        multiLine: true, caseSensitive: false);
-    bool isX(String v) => v.toUpperCase().replaceAll('X', '').isEmpty;
-    String rand4() => (1000 + Random.secure().nextInt(9000)).toString();
-    String rand6() => (100000 + Random.secure().nextInt(900000)).toString();
-    var changed = false;
-
-    final idm = idRe.firstMatch(text);
-    if (idm != null) {
-      var v = idm.group(2)!;
-      // Old 4-digit IDs are refused by the server, so they are replaced too.
-      final x = isX(v) || RegExp(r'^\d{1,5}$').hasMatch(v);
-      if (x && canWrite) v = rand6();
-      if (RegExp(r'^\d{6,10}$').hasMatch(v)) {
-        final cur = (await bind.mainGetMyId()).trim();
-        if (v == cur || await bind.mainProdeskSetId(id: v)) {
-          if (x) {
-            text = text.replaceFirst(idRe, '${idm.group(1)}$v');
-            changed = true;
-          }
-        }
-      }
-    }
-
-    var fixed = false;
-    final pwm = pwRe.firstMatch(text);
-    if (pwm != null) {
-      var v = pwm.group(2)!;
-      final x = isX(v);
-      if (x && canWrite) v = rand4();
-      if (v.length >= 4 && !isX(v)) {
-        if (v == prodeskCurrentPassword() || await prodeskSetPassword(v)) {
-          fixed = true;
-          if (x) {
-            text = text.replaceFirst(pwRe, '${pwm.group(1)}$v');
-            changed = true;
-          }
-        }
-      }
-    }
-    await bind.mainSetLocalOption(key: _kCssOption, value: fixed ? 'Y' : '');
-    if (changed && canWrite) await file.writeAsString(text);
-  } catch (e) {
-    debugPrint('prodeskApplyCss: $e');
-  }
-}
-
 /// Makes sure the permanent password exists and that connections with it are
 /// accepted without a confirmation click.
 Future<void> prodeskEnsurePassword() async {
   try {
-    if (bind.mainGetLocalOption(key: _kCssOption) == 'Y') {
-      await _prodeskApplyAccessMode();
-      return;
-    }
     // The password never changes by itself, only when the user changes it.
     final stored = bind.mainGetLocalOption(key: _kPwOption);
     if (stored.isEmpty) {
       await prodeskSetPassword(prodeskGeneratePassword());
     } else {
+      // Send the saved password to the core again on every start, so the core
+      // and the saved copy can never differ.
+      await bind.mainSetPermanentPasswordWithResult(password: stored);
       await _prodeskApplyAccessMode();
     }
   } catch (e) {
@@ -209,7 +124,7 @@ Future<void> prodeskSaveIdentity() async {
   }
 }
 
-/// Puts the saved ID and password back (runs first, Pro.css may override).
+/// Puts the saved ID and password back.
 Future<void> prodeskRestoreIdentity() async {
   try {
     final saved = _readIdentity();
@@ -330,6 +245,7 @@ const _kPt = <String, List<String>>{
   'Qoşul': ['Подключиться', 'Bağlan', 'Connect'],
   'Parol': ['Пароль', 'Parola', 'Password'],
   'Kopyala': ['Копировать', 'Kopyala', 'Copy'],
+  'ID dəyiş': ['Сменить ID', 'ID değiştir', 'Change ID'],
   'Kopyalandı': ['Скопировано', 'Kopyalandı', 'Copied'],
   'Bağla': ['Закрыть', 'Kapat', 'Close'],
   'Hesab': ['Аккаунт', 'Hesap', 'Account'],
@@ -540,7 +456,6 @@ class _ProDeskHomeState extends State<ProDeskHome>
         await bind.mainSetOption(key: kOptionStopService, value: '');
       }
       await prodeskRestoreIdentity();
-      await prodeskApplyCss();
       await prodeskEnsurePassword();
       await prodeskSaveIdentity();
       // If the server forces a new ID (collision), remember the new one.
@@ -885,7 +800,13 @@ class _ProDeskHomeState extends State<ProDeskHome>
               [
                 iconBtn(Icons.copy, pt('Kopyala'), () {
                   if (v.text.isNotEmpty) prodeskCopy(v.text);
-                })
+                }),
+                iconBtn(Icons.refresh, pt('ID dəyiş'), () async {
+                  if (await prodeskNewId()) {
+                    model.serverId.text = (await bind.mainGetMyId()).trim();
+                    await prodeskSaveIdentity();
+                  }
+                }),
               ]),
         ),
         const SizedBox(height: 2),

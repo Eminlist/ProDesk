@@ -568,6 +568,7 @@ class ServerModel with ChangeNotifier {
           }
           _clients[index].authorized = true;
           _clients[index].privacyMode = client.privacyMode;
+          if (isDesktop) _startCmHideTimer();
         }
       } else {
         final index = _clients.indexWhere((c) => c.id == client.id);
@@ -598,6 +599,22 @@ class ServerModel with ChangeNotifier {
     }
   }
 
+  /// ProDesk: 3 seconds after a connection is accepted the connection window
+  /// shrinks to the small "ProDesk™" mark (Windows) or minimizes.
+  void _startCmHideTimer() {
+    cmHiddenTimer?.cancel();
+    cmHiddenTimer = Timer(const Duration(seconds: 3), () {
+      if (!hideCm) {
+        if (isWindows) {
+          showProDeskBadge();
+        } else {
+          windowManager.minimize();
+        }
+      }
+      cmHiddenTimer = null;
+    });
+  }
+
   void _addTab(Client client) {
     tabController.add(TabInfo(
         key: client.id.toString(),
@@ -609,18 +626,7 @@ class ServerModel with ChangeNotifier {
       if (!hideCm) windowOnTop(null);
     });
     // Only do the hidden task when on Desktop.
-    if (client.authorized && isDesktop) {
-      cmHiddenTimer = Timer(const Duration(seconds: 3), () {
-        if (!hideCm) {
-          if (isWindows) {
-            showProDeskBadge();
-          } else {
-            windowManager.minimize();
-          }
-        }
-        cmHiddenTimer = null;
-      });
-    }
+    if (client.authorized && isDesktop) _startCmHideTimer();
     parent.target?.chatModel
         .updateConnIdOfKey(MessageKey(client.peerId, client.id));
   }

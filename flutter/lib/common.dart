@@ -1020,11 +1020,17 @@ makeMobileActionsOverlayEntry(VoidCallback? onHide, {FFI? ffi}) {
   });
 }
 
+OverlayEntry? _prodeskToastEntry;
+
 void showToast(String text,
     {Duration timeout = const Duration(seconds: 3),
     Alignment alignment = const Alignment(0.0, 0.8)}) {
   final overlayState = globalKey.currentState?.overlay;
   if (overlayState == null) return;
+  // ProDesk: only one message at a time, so texts never overlap.
+  try {
+    _prodeskToastEntry?.remove();
+  } catch (_) {}
   final entry = OverlayEntry(builder: (context) {
     return IgnorePointer(
         child: Align(
@@ -1048,9 +1054,12 @@ void showToast(String text,
               ),
             )));
   });
+  _prodeskToastEntry = entry;
   overlayState.insert(entry);
   Future.delayed(timeout, () {
-    entry.remove();
+    try {
+      entry.remove();
+    } catch (_) {}
   });
 }
 
@@ -4350,8 +4359,25 @@ Widget? buildAvatarWidget({
 }
 
 
-/// ProDesk: gives this device a new random 6-digit ID. Returns true on success.
+/// ProDesk: gives this device a new random 6-digit ID and restarts the
+/// sharing service, so the session is closed and opened with the new ID.
 Future<bool> prodeskNewId() async {
   final id = (100000 + Random.secure().nextInt(900000)).toString();
-  return await bind.mainProdeskSetId(id: id);
+  final ok = await bind.mainProdeskSetId(id: id);
+  if (!ok) return false;
+  try {
+    if (isAndroid) {
+      await gFFI.serverModel.stopService();
+      await Future.delayed(const Duration(seconds: 1));
+      await gFFI.serverModel.startService();
+    } else {
+      await bind.mainSetOption(key: kOptionStopService, value: 'Y');
+      await Future.delayed(const Duration(seconds: 1));
+      await bind.mainSetOption(key: kOptionStopService, value: '');
+    }
+    await gFFI.serverModel.fetchID();
+  } catch (e) {
+    debugPrint('prodeskNewId: $e');
+  }
+  return true;
 }

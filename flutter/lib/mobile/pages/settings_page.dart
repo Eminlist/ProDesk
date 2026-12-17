@@ -766,6 +766,12 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             ],
           ),
         SettingsSection(title: Text(translate("Settings")), tiles: [
+          SettingsTile(
+              title: Text(translate('Change ID')),
+              leading: Icon(Icons.refresh),
+              onPressed: (context) async {
+                await prodeskNewId();
+              }),
           if (false)
             SettingsTile(
                 title: Text(translate('ID/Relay Server')),

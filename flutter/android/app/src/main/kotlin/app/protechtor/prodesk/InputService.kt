@@ -1,4 +1,4 @@
-package com.carriez.flutter_hbb
+package app.protechtor.prodesk
 
 /**
  * Handle remote input and dispatch android gesture

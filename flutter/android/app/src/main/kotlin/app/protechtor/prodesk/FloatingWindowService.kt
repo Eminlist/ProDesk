@@ -1,4 +1,4 @@
-package com.carriez.flutter_hbb
+package app.protechtor.prodesk
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent

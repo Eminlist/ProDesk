@@ -528,6 +528,15 @@ class ServerInfo extends StatelessWidget {
                   icon: Icon(Icons.copy_outlined),
                   onPressed: () {
                     copyToClipboard(model.serverId.value.text.trim());
+                  }),
+              IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: translate('Change ID'),
+                  icon: Icon(Icons.refresh),
+                  onPressed: () async {
+                    if (await prodeskNewId()) {
+                      model.serverId.text = (await bind.mainGetMyId()).trim();
+                    }
                   })
             ]).marginOnly(left: 39, bottom: 10),
             // Password

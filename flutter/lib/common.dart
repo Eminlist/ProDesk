@@ -4348,3 +4348,10 @@ Widget? buildAvatarWidget({
     ),
   );
 }
+
+
+/// ProDesk: gives this device a new random 6-digit ID. Returns true on success.
+Future<bool> prodeskNewId() async {
+  final id = (100000 + Random.secure().nextInt(900000)).toString();
+  return await bind.mainProdeskSetId(id: id);
+}

@@ -820,8 +820,10 @@ class PasswordWidget extends StatefulWidget {
     this.errorText,
     this.title,
     this.maxLength,
+    this.keyboardType,
   }) : super(key: key);
 
+  final TextInputType? keyboardType;
   final TextEditingController controller;
   final bool autoFocus;
   final bool reRequestFocus;
@@ -892,6 +894,7 @@ class _PasswordWidgetState extends State<PasswordWidget> {
       errorText: widget.errorText,
       focusNode: _focusNode,
       maxLength: widget.maxLength,
+      keyboardType: widget.keyboardType,
     );
   }
 }
@@ -1103,6 +1106,8 @@ _connectDialog(
           PasswordWidget(
             controller: passwordController,
             autoFocus: osUsernameController == null,
+            // ProDesk: ID passwords are digits, so phones show the number keyboard.
+            keyboardType: isAndroid ? TextInputType.number : null,
           ),
           rememberWidget(
             translate('Remember password'),

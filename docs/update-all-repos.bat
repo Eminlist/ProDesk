@@ -1,4 +1,69 @@
 @echo off
+chcp 65001 >nul
+set "AUTO="
+if /i "%~1"=="auto" set "AUTO=1"
+rem Scheduled (automatic) runs skip the banner and the administrator prompt.
+if defined AUTO goto :start
+color 0B
+mode con:cols=65 lines=20
+title BY EMiN™
+setlocal enabledelayedexpansion
+
+for /f "tokens=2 delims==" %%i in ('wmic os get localdatetime /value') do set "dt=%%i"
+set "year=%dt:~0,4%"
+
+:: Administrator hüquqları yoxlanılır
+net session >nul 2>&1
+if %errorLevel% neq 0 (
+    echo Set UAC = CreateObject^("Shell.Application"^) > "%temp%\getadmin.vbs"
+    echo UAC.ShellExecute "%~s0", "", "", "runas", 1 >> "%temp%\getadmin.vbs"
+    cscript //nologo "%temp%\getadmin.vbs"
+    del "%temp%\getadmin.vbs"
+    exit /B
+)
+
+:banner
+cls
+echo =================================================================
+echo.
+echo     P   	  ███████╗ ███╗   ███╗ ██╗ ███╗   ██╗
+echo     A    	  ██╔════╝ ████╗ ████║   ║ ████╗  ██║
+echo     N    	  █████╗   ██╔████╔██║ ██║ ██╔██╗ ██║
+echo     T    	  ██╔══╝   ██║╚██╔╝██║ ██║ ██║╚██╗██║
+echo     E    	  ███████╗ ██║ ╚═╝ ██║ ██║ ██║ ╚████║
+echo     R   	  ╚══════╝ ╚═╝     ╚═╝ ╚═╝ ╚═╝  ╚═══╝   704
+echo     A          
+echo =================================================================
+echo                 Hazırladı      •Emin™                            
+echo                  (C) 2008 - %year%
+echo =================================================================
+echo == Username       :   %USERNAME% /\ %USERDOMAIN%
+FOR /F "skip=2 tokens=2,*" %%A IN ('reg.exe query "HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0" /v "ProcessorNameString" 2^>nul') DO set "CPUModel=%%B"
+echo == CPU modeli     :   !CPUModel!
+echo == Nüvə sayı      :   %NUMBER_OF_PROCESSORS% 
+
+:: Get CPU speed without trailing characters
+for /f "tokens=2 delims==" %%i in ('wmic cpu get CurrentClockSpeed /value ^| findstr /r /v "^$"') do (
+    set "cpu_speed=%%i"
+    set "cpu_speed=!cpu_speed:~0,-1!"
+)
+echo == CPU Sürəti     :   !cpu_speed! (MHz)
+
+FOR /F "skip=2 tokens=2,*" %%A IN ('reg.exe query "HKLM\SYSTEM\HardwareConfig\Current" /v "BaseBoardProduct" 2^>nul') DO set "Mainboard=%%B"
+FOR /F "skip=2 tokens=2,*" %%A IN ('reg.exe query "HKLM\SYSTEM\HardwareConfig\Current" /v "SystemManufacturer" 2^>nul') DO set "Manufacturer=%%B"
+FOR /F "skip=2 tokens=2,*" %%A IN ('reg.exe query "HKLM\SYSTEM\HardwareConfig\Current" /v "BIOSVersion" 2^>nul') DO set "BIOS=%%B"
+
+echo == Ana kart       :   !Mainboard!
+echo == BIOS versiyası :   !BIOS!
+
+echo =================================================================
+timeout /t 0 /nobreak >nul
+endlocal
+
+cls
+mode con cols=75 lines=30
+
+:start
 rem Updates ALL GitHub repositories of the account into E:\Claude (clones the missing ones).
 rem Run it once by double click: it also sets up an automatic update (every hour and at sign-in).
 rem Needs: Git and the GitHub CLI (gh).
@@ -8,8 +73,6 @@ set "SELF=%~f0"
 rem Programs installed a moment ago are not in this window's PATH yet: add their usual folders.
 set "PATH=%PATH%;C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI"
 set "FAILED="
-set "AUTO="
-if /i "%~1"=="auto" set "AUTO=1"
 if not exist "%ROOT%" mkdir "%ROOT%"
 
 if defined AUTO goto :autorun

@@ -16,6 +16,7 @@ import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 // ProDesk: compact main window (connect box, own ID and password, history and favorites).
@@ -63,6 +64,9 @@ Future<void> _prodeskApplyAccessMode() async {
     kOptionEnableTunnel,
     kOptionEnableRemoteRestart,
     kOptionEnableBlockInput,
+    kOptionEnableRecordSession,
+    kOptionEnablePrivacyMode,
+    kOptionEnableFileCopyPaste,
   ]) {
     await bind.mainSetOption(key: k, value: 'Y');
   }
@@ -265,6 +269,7 @@ const _kPt = <String, List<String>>{
   'Parol ən azı 4 simvol olmalıdır': ['Пароль должен содержать минимум 4 символа', 'Parola en az 4 karakter olmalı', 'Password must be at least 4 characters'],
   'Yadda saxlayın': ['Сохранить', 'Kaydet', 'Save'],
   'Yeni parol': ['Новый пароль', 'Yeni parola', 'New password'],
+  'Son sessiyalar': ['Последние сеансы', 'Son oturumlar', 'Recent sessions'],
   'Tünd / açıq': ['Тёмная / светлая', 'Koyu / açık', 'Dark / light'],
 };
 
@@ -358,6 +363,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
   bool _connecting = false;
   String? _updateUrl;
   Timer? _identityTimer;
+  Timer? _sharedTimer;
+  bool _tapSelectAll = false;
+  String _seenIncoming = bind.mainGetOption(key: 'prodesk-incoming');
+  String _seenLang = bind.mainGetOption(key: 'prodesk-lang');
   bool _clearConnect = bind.mainGetLocalOption(key: 'prodesk-clear-connect') == 'Y';
 
   @override
@@ -369,7 +378,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
     _spin = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1100));
     _idCtrl.addListener(_onIdChanged);
-    _focus.addListener(() => setState(() {}));
+    _focus.addListener(() {
+      if (_focus.hasFocus && _isPhone) _tapSelectAll = true;
+      setState(() {});
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // The sharing service is always on: Android starts it, desktop un-stops it.
       if (Platform.isAndroid) {
@@ -381,6 +393,13 @@ class _ProDeskHomeState extends State<ProDeskHome>
       if (!Platform.isAndroid &&
           Get.isRegistered<RxBool>(tag: 'stop-service')) {
         Get.find<RxBool>(tag: 'stop-service').value = false;
+      }
+      if (!_isPhone) {
+        bind.mainLoadRecentPeers();
+        // The connection window (another process) reports through shared options:
+        // minimize when someone connects, follow the language chosen there.
+        _sharedTimer =
+            Timer.periodic(const Duration(seconds: 1), (_) => _checkShared());
       }
       await prodeskRestoreIdentity();
       await prodeskEnsurePassword();
@@ -414,6 +433,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
   @override
   void dispose() {
+    _sharedTimer?.cancel();
     _identityTimer?.cancel();
     _idWatch?.cancel();
     _spin.dispose();
@@ -424,6 +444,38 @@ class _ProDeskHomeState extends State<ProDeskHome>
   }
 
   bool get _isPhone => Platform.isAndroid || Platform.isIOS;
+
+  Future<void> _checkShared() async {
+    try {
+      final inc = bind.mainGetOption(key: 'prodesk-incoming');
+      if (inc != _seenIncoming) {
+        _seenIncoming = inc;
+        final t = int.tryParse(inc) ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - t < 20000) {
+          await windowManager.minimize();
+        }
+      }
+      final l = bind.mainGetOption(key: 'prodesk-lang');
+      if (l != _seenLang) {
+        _seenLang = l;
+        if (const ['az', 'ru', 'tr', 'en'].contains(l) && l != prodeskLang()) {
+          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: l);
+          await bind.mainChangeLanguage(lang: l);
+          reloadAllWindows();
+        }
+      }
+    } catch (e) {
+      debugPrint('_checkShared: $e');
+    }
+  }
+
+  void _selectAllId() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _idCtrl.selection =
+          TextSelection(baseOffset: 0, extentOffset: _idCtrl.text.length);
+    });
+  }
 
   String get _cleanId => _idCtrl.text.replaceAll(' ', '');
 
@@ -442,6 +494,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
     final id = _cleanId;
     if (id.isEmpty) return;
     connect(context, id);
+    if (_isPhone) _selectAllId();
     // The ID stays in the box. The logo spins while the session window opens.
     setState(() => _connecting = true);
     _spin.repeat();
@@ -497,7 +550,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
               scale: Tween<double>(begin: 0.85, end: 1).animate(
                   CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
               child: Image.asset('assets/prodesk_logo.png',
-                  width: _isPhone ? 100 : 140, height: _isPhone ? 100 : 140, color: fg),
+                  width: _isPhone ? 100 : 112, height: _isPhone ? 100 : 112, color: fg),
             ),
           ),
           const SizedBox(height: 6),
@@ -546,7 +599,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
           const SizedBox(height: 10),
           _myCard(fg, card, border, muted),
           const SizedBox(height: 8),
-          Expanded(child: ClipRect(child: PeerTabPage())),
+          if (_isPhone)
+            Expanded(child: ClipRect(child: PeerTabPage()))
+          else
+            Expanded(child: _recentSection(fg, card, border, muted)),
           Obx(() => Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final e in [
               [
@@ -604,26 +660,46 @@ class _ProDeskHomeState extends State<ProDeskHome>
         child: TextField(
           controller: _idCtrl,
           focusNode: _focus,
-          keyboardType: TextInputType.text,
+          keyboardType: _isPhone ? TextInputType.number : TextInputType.text,
+          onTap: _isPhone
+              ? () {
+                  if (_tapSelectAll) {
+                    _tapSelectAll = false;
+                    _selectAllId();
+                  }
+                }
+              : null,
           inputFormatters: [IDTextInputFormatter()],
           onSubmitted: (_) => _connect(),
           style: TextStyle(fontSize: 18, color: fg, letterSpacing: 1),
           decoration: InputDecoration(
             hintText: pt('Uzaq ID'),
             hintStyle: TextStyle(color: muted, fontSize: 15),
+            suffixIcon: (_isPhone && _idCtrl.text.isNotEmpty)
+                ? InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      _idCtrl.clear();
+                      _focus.requestFocus();
+                    },
+                    child: Icon(Icons.close, size: 16, color: muted),
+                  )
+                : null,
+            suffixIconConstraints:
+                const BoxConstraints(minWidth: 30, minHeight: 30),
             filled: true,
             fillColor: card,
             isDense: true,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: border)),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: border)),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: MyTheme.accent, width: 1.5)),
           ),
         ).workaroundFreezeLinuxMint(),
@@ -638,7 +714,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
               elevation: 0,
               padding: const EdgeInsets.symmetric(horizontal: 18),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10))),
+                  borderRadius: BorderRadius.circular(12))),
           onPressed: _connect,
           child: Text(pt('Qoşul'),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
@@ -655,7 +731,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
         margin: const EdgeInsets.only(top: 4),
         decoration: BoxDecoration(
             color: card,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(color: border)),
         child: Column(
           children: list
@@ -688,6 +764,109 @@ class _ProDeskHomeState extends State<ProDeskHome>
     ];
   }
 
+  /// Desktop: the last 3 sessions; the header button opens the whole history.
+  Widget _recentSection(Color fg, Color card, Color border, Color muted) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SingleChildScrollView(
+        child: AnimatedBuilder(
+          animation: gFFI.recentPeersModel,
+          builder: (context, _) {
+            final peers = gFFI.recentPeersModel.peers.take(3).toList();
+            return Column(children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: _openHistory,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Row(children: [
+                    Icon(Icons.history, size: 16, color: MyTheme.accent),
+                    const SizedBox(width: 6),
+                    Text(pt('Son sessiyalar'),
+                        style: TextStyle(
+                            color: fg,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Icon(Icons.chevron_right, size: 18, color: muted),
+                  ]),
+                ),
+              ),
+              for (final p in peers)
+                Container(
+                  margin: const EdgeInsets.only(top: 5),
+                  decoration: _cardDeco(card, border),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => connect(context, p.id),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 7),
+                      child: Row(children: [
+                        CircleAvatar(
+                          radius: 12,
+                          backgroundColor: MyTheme.accent.withOpacity(0.18),
+                          child: Text(
+                              (p.alias.isNotEmpty
+                                      ? p.alias
+                                      : (p.hostname.isNotEmpty
+                                          ? p.hostname
+                                          : p.id))
+                                  .substring(0, 1)
+                                  .toUpperCase(),
+                              style: TextStyle(
+                                  color: MyTheme.accent,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700)),
+                        ),
+                        const SizedBox(width: 10),
+                        Text(formatID(p.id),
+                            style: TextStyle(
+                                color: fg,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            child: Text(
+                                p.alias.isNotEmpty ? p.alias : p.hostname,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: muted, fontSize: 12))),
+                      ]),
+                    ),
+                  ),
+                ),
+            ]);
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openHistory() {
+    gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
+          title: Text(pt('Son sessiyalar')),
+          content: SizedBox(width: 320, height: 360, child: PeerTabPage()),
+          actions: [dialogButton(pt('Bağla'), onPressed: close, isOutline: true)],
+          onCancel: close,
+        ));
+  }
+
+  BoxDecoration _cardDeco(Color card, Color border) => BoxDecoration(
+        gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [card, Color.lerp(card, MyTheme.accent, 0.06)!]),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: border),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.12),
+              blurRadius: 8,
+              offset: const Offset(0, 2))
+        ],
+      );
+
   Widget _myCard(Color fg, Color card, Color border, Color muted) {
     final model = gFFI.serverModel;
     Widget line(String label, Widget value, List<Widget> actions) {
@@ -714,10 +893,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-          color: card,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: border)),
+      decoration: _cardDeco(card, border),
       child: Column(children: [
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: model.serverId,

@@ -269,6 +269,10 @@ const _kPt = <String, List<String>>{
   'Parol ən azı 4 simvol olmalıdır': ['Пароль должен содержать минимум 4 символа', 'Parola en az 4 karakter olmalı', 'Password must be at least 4 characters'],
   'Yadda saxlayın': ['Сохранить', 'Kaydet', 'Save'],
   'Yeni parol': ['Новый пароль', 'Yeni parola', 'New password'],
+  'Hamısı': ['Все', 'Hepsi', 'All'],
+  'Hamısını sil': ['Удалить все', 'Hepsini sil', 'Delete all'],
+  'Əminsiniz?': ['Вы уверены?', 'Emin misiniz?', 'Are you sure?'],
+  'Tarixçə boşdur': ['История пуста', 'Geçmiş boş', 'History is empty'],
   'Son sessiyalar': ['Последние сеансы', 'Son oturumlar', 'Recent sessions'],
   'Tünd / açıq': ['Тёмная / светлая', 'Koyu / açık', 'Dark / light'],
 };
@@ -364,6 +368,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   String? _updateUrl;
   Timer? _identityTimer;
   Timer? _sharedTimer;
+  Timer? _onlineTimer;
   bool _tapSelectAll = false;
   String? _seenIncoming;
   String? _seenLang;
@@ -396,6 +401,10 @@ class _ProDeskHomeState extends State<ProDeskHome>
       }
       if (!_isPhone) {
         bind.mainLoadRecentPeers();
+        // Ask which recent peers are online (the list shows them first).
+        _onlineTimer = Timer.periodic(
+            const Duration(seconds: 6), (_) => _queryRecentOnlines());
+        Future.delayed(const Duration(seconds: 2), _queryRecentOnlines);
         // The connection window (another process) reports through shared options:
         // minimize when someone connects, follow the language chosen there.
         _sharedTimer =
@@ -434,6 +443,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
   @override
   void dispose() {
     _sharedTimer?.cancel();
+    _onlineTimer?.cancel();
     _identityTimer?.cancel();
     _idWatch?.cancel();
     _spin.dispose();
@@ -444,6 +454,14 @@ class _ProDeskHomeState extends State<ProDeskHome>
   }
 
   bool get _isPhone => Platform.isAndroid || Platform.isIOS;
+
+  void _queryRecentOnlines() {
+    final ids = gFFI.recentPeersModel.peers
+        .take(40)
+        .map((p) => p.id)
+        .toList(growable: false);
+    if (ids.isNotEmpty) bind.queryOnlines(ids: ids);
+  }
 
   Future<void> _checkShared() async {
     try {
@@ -529,30 +547,20 @@ class _ProDeskHomeState extends State<ProDeskHome>
     final muted = fg.withOpacity(0.55);
 
     return Stack(children: [
-      // Large faint logo as the background picture (inverted automatically in light/dark).
-      Positioned.fill(
-        child: IgnorePointer(
-          child: Align(
-            alignment: Alignment.bottomRight,
-            child: Opacity(
-              opacity: dark ? 0.06 : 0.05,
-              child: Image.asset('assets/prodesk_logo.png',
-                  width: 420, height: 420, color: fg),
-            ),
-          ),
-        ),
-      ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
         child: Column(children: [
           if (!(_isPhone && MediaQuery.of(context).viewInsets.bottom > 0))
           FadeTransition(
             opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOut),
-            child: ScaleTransition(
-              scale: Tween<double>(begin: 0.85, end: 1).animate(
-                  CurvedAnimation(parent: _anim, curve: Curves.easeOutBack)),
-              child: Image.asset('assets/prodesk_logo.png',
-                  width: _isPhone ? 100 : 112, height: _isPhone ? 100 : 112, color: fg),
+            child: Padding(
+              padding: EdgeInsets.only(top: _isPhone ? 14 : 2, bottom: 2),
+              child: Text('ProDESK™',
+                  style: TextStyle(
+                      color: fg,
+                      fontSize: _isPhone ? 30 : 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2)),
             ),
           ),
           const SizedBox(height: 6),
@@ -598,9 +606,9 @@ class _ProDeskHomeState extends State<ProDeskHome>
             ),
           ),
           ..._suggestionTiles(fg, card, border),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
           _myCard(fg, card, border, muted),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           if (_isPhone)
             Expanded(child: ClipRect(child: PeerTabPage()))
           else
@@ -693,7 +701,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
             fillColor: card,
             isDense: true,
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(color: border)),
@@ -708,7 +716,7 @@ class _ProDeskHomeState extends State<ProDeskHome>
       ),
       const SizedBox(width: 8),
       SizedBox(
-        height: 46,
+        height: 42,
         child: ElevatedButton(
           style: ElevatedButton.styleFrom(
               backgroundColor: MyTheme.accent,
@@ -766,92 +774,98 @@ class _ProDeskHomeState extends State<ProDeskHome>
     ];
   }
 
-  /// Desktop: the last 3 sessions; the header button opens the whole history.
+  /// Desktop: the last 3 sessions (online first); the header opens the whole history.
   Widget _recentSection(Color fg, Color card, Color border, Color muted) {
     return Align(
       alignment: Alignment.topCenter,
       child: SingleChildScrollView(
-        child: AnimatedBuilder(
-          animation: gFFI.recentPeersModel,
-          builder: (context, _) {
-            final peers = gFFI.recentPeersModel.peers.take(3).toList();
-            return Column(children: [
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: _openHistory,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Row(children: [
-                    Icon(Icons.history, size: 16, color: MyTheme.accent),
-                    const SizedBox(width: 6),
-                    Text(pt('Son sessiyalar'),
-                        style: TextStyle(
-                            color: fg,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600)),
-                    const Spacer(),
-                    Icon(Icons.chevron_right, size: 18, color: muted),
-                  ]),
-                ),
-              ),
-              for (final p in peers)
-                Container(
-                  margin: const EdgeInsets.only(top: 5),
-                  decoration: _cardDeco(card, border),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => connect(context, p.id),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 7),
-                      child: Row(children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundColor: MyTheme.accent.withOpacity(0.18),
-                          child: Text(
-                              (p.alias.isNotEmpty
-                                      ? p.alias
-                                      : (p.hostname.isNotEmpty
-                                          ? p.hostname
-                                          : p.id))
-                                  .substring(0, 1)
-                                  .toUpperCase(),
-                              style: TextStyle(
-                                  color: MyTheme.accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700)),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(formatID(p.id),
-                            style: TextStyle(
-                                color: fg,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: Text(
-                                p.alias.isNotEmpty ? p.alias : p.hostname,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: muted, fontSize: 12))),
-                      ]),
-                    ),
-                  ),
-                ),
-            ]);
-          },
-        ),
+        child: Column(children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: _openHistory,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              child: Row(children: [
+                Text(pt('Son sessiyalar'),
+                    style: TextStyle(
+                        color: fg, fontSize: 12, fontWeight: FontWeight.w600)),
+                const Spacer(),
+                Text(pt('Hamısı'),
+                    style: TextStyle(color: MyTheme.accent, fontSize: 12)),
+                Icon(Icons.chevron_right, size: 16, color: MyTheme.accent),
+              ]),
+            ),
+          ),
+          _RecentList(
+              limit: 3,
+              editable: false,
+              fg: fg,
+              card: card,
+              border: border,
+              muted: muted),
+        ]),
       ),
     );
   }
 
   void _openHistory() {
-    gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
-          title: Text(pt('Son sessiyalar')),
-          content: SizedBox(width: 320, height: 360, child: PeerTabPage()),
-          actions: [dialogButton(pt('Bağla'), onPressed: close, isOutline: true)],
-          onCancel: close,
-        ));
+    var confirmAll = false;
+    gFFI.dialogManager.show((setState, close, context) {
+      final dark = Theme.of(context).brightness == Brightness.dark;
+      final fg = dark ? Colors.white : const Color(0xFF111111);
+      final card = dark ? const Color(0xFF14151A) : const Color(0xFFF4F4F4);
+      final border = dark ? const Color(0xFF2A2D33) : const Color(0xFFDDDDDD);
+      return CustomAlertDialog(
+        title: Row(children: [
+          Expanded(
+              child: Text(pt('Son sessiyalar'),
+                  style: const TextStyle(fontSize: 16))),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              if (!confirmAll) {
+                setState(() => confirmAll = true);
+                return;
+              }
+              for (final p
+                  in List<Peer>.from(gFFI.recentPeersModel.peers)) {
+                await bind.mainRemovePeer(id: p.id);
+              }
+              bind.mainLoadRecentPeers();
+              close();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0x99FF6B6B))),
+              child: Text(
+                  confirmAll ? pt('Əminsiniz?') : pt('Hamısını sil'),
+                  style: const TextStyle(
+                      color: Color(0xFFFF6B6B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w400)),
+            ),
+          ),
+        ]),
+        content: SizedBox(
+          width: 300,
+          height: 300,
+          child: SingleChildScrollView(
+            child: _RecentList(
+                limit: null,
+                editable: true,
+                fg: fg,
+                card: card,
+                border: border,
+                muted: fg.withOpacity(0.55),
+                onPicked: close),
+          ),
+        ),
+        actions: [dialogButton(pt('Bağla'), onPressed: close, isOutline: true)],
+        onCancel: close,
+      );
+    });
   }
 
   BoxDecoration _cardDeco(Color card, Color border) => BoxDecoration(
@@ -871,40 +885,36 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
   Widget _myCard(Color fg, Color card, Color border, Color muted) {
     final model = gFFI.serverModel;
-    Widget line(String label, Widget value, List<Widget> actions) {
-      return Row(children: [
-        SizedBox(
-            width: 52,
-            child: Text(label, style: TextStyle(color: muted, fontSize: 13))),
-        Expanded(child: value),
-        ...actions,
-      ]);
-    }
-
     Widget iconBtn(IconData icon, String tip, VoidCallback onTap) => InkWell(
           borderRadius: BorderRadius.circular(6),
           onTap: onTap,
           child: Tooltip(
             message: tip,
             child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: Icon(icon, size: 18, color: fg.withOpacity(0.7)),
+              padding: const EdgeInsets.all(4),
+              child: Icon(icon, size: 16, color: fg.withOpacity(0.7)),
             ),
           ),
         );
+    Widget cell(String label, Widget value, List<Widget> actions) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: TextStyle(color: muted, fontSize: 10)),
+            Row(children: [Flexible(child: value), ...actions]),
+          ]),
+        );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: _cardDeco(card, border),
-      child: Column(children: [
+      child: Row(children: [
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: model.serverId,
-          builder: (context, v, _) => line(
+          builder: (context, v, _) => cell(
               'ID',
               Text(v.text.isEmpty ? '…' : v.text,
                   style: TextStyle(
                       color: fg,
-                      fontSize: 19,
+                      fontSize: 17,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 1)),
               [
@@ -913,17 +923,17 @@ class _ProDeskHomeState extends State<ProDeskHome>
                 }),
               ]),
         ),
-        const SizedBox(height: 2),
+        const SizedBox(width: 8),
         Builder(builder: (context) {
           _pwTick; // rebuild after the password is prepared
           final pw = prodeskCurrentPassword();
-          return line(
+          return cell(
               pt('Parol'),
               Text(pw.isEmpty ? '…' : pw,
                   style: TextStyle(
                       color: fg,
                       fontSize: 17,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: 0.5)),
               [
                 iconBtn(Icons.copy, pt('Kopyala'), () {
@@ -936,6 +946,141 @@ class _ProDeskHomeState extends State<ProDeskHome>
               ]);
         }),
       ]),
+    );
+  }
+}
+
+/// Thin list of recent sessions: online ones first, with a softly blinking
+/// green dot. [editable] adds a delete button on every row.
+class _RecentList extends StatefulWidget {
+  final int? limit;
+  final bool editable;
+  final Color fg, card, border, muted;
+  final VoidCallback? onPicked;
+
+  const _RecentList({
+    Key? key,
+    required this.limit,
+    required this.editable,
+    required this.fg,
+    required this.card,
+    required this.border,
+    required this.muted,
+    this.onPicked,
+  }) : super(key: key);
+
+  @override
+  State<_RecentList> createState() => _RecentListState();
+}
+
+class _RecentListState extends State<_RecentList>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1600))
+    ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  List<Peer> _sorted() {
+    final all = gFFI.recentPeersModel.peers;
+    final list = [...all.where((p) => p.online), ...all.where((p) => !p.online)];
+    return widget.limit == null ? list : list.take(widget.limit!).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF22C55E);
+    return AnimatedBuilder(
+      animation: gFFI.recentPeersModel,
+      builder: (context, _) {
+        final peers = _sorted();
+        if (peers.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(pt('Tarixçə boşdur'),
+                style: TextStyle(color: widget.muted, fontSize: 12)),
+          );
+        }
+        return Column(children: [
+          for (final p in peers)
+            Container(
+              margin: const EdgeInsets.only(bottom: 3),
+              height: 30,
+              decoration: BoxDecoration(
+                  color: widget.card,
+                  borderRadius: BorderRadius.circular(9),
+                  border: Border.all(color: widget.border)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () {
+                  widget.onPicked?.call();
+                  connect(context, p.id);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 10, right: 4),
+                  child: Row(children: [
+                    p.online
+                        ? FadeTransition(
+                            opacity: Tween<double>(begin: 0.25, end: 1)
+                                .animate(_pulse),
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                  color: green,
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(color: green, blurRadius: 5)
+                                  ]),
+                            ),
+                          )
+                        : Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                                color: widget.fg.withOpacity(0.25),
+                                shape: BoxShape.circle),
+                          ),
+                    const SizedBox(width: 8),
+                    Text(formatID(p.id),
+                        style: TextStyle(
+                            color: widget.fg,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text(
+                            p.alias.isNotEmpty ? p.alias : p.hostname,
+                            overflow: TextOverflow.ellipsis,
+                            style:
+                                TextStyle(color: widget.muted, fontSize: 11))),
+                    if (p.online)
+                      const Text('online',
+                          style: TextStyle(color: green, fontSize: 11)),
+                    if (widget.editable)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () async {
+                          await bind.mainRemovePeer(id: p.id);
+                          bind.mainLoadRecentPeers();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Icon(Icons.delete_outline,
+                              size: 16, color: widget.muted),
+                        ),
+                      ),
+                    if (!widget.editable) const SizedBox(width: 6),
+                  ]),
+                ),
+              ),
+            ),
+        ]);
+      },
     );
   }
 }

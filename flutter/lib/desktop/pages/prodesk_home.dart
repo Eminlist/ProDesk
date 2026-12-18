@@ -327,7 +327,10 @@ Future<void> prodeskOpenPage(String name, {String? fragment}) async {
       }
       await Navigator.of(globalKey.currentContext!).push(MaterialPageRoute(
           builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('ProDesk™')),
+                appBar: AppBar(
+                    title: const Text(kProdeskName,
+                        style: TextStyle(
+                            fontFamilyFallback: kProdeskFontFallback))),
                 body: WebViewWidget(controller: controller),
               )));
       return;
@@ -426,7 +429,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
         setState(() => _updateUrl = upd);
         // Ask first on every platform (Setup, Portable, Android).
         gFFI.dialogManager.show((setState, close, context) => CustomAlertDialog(
-              title: const Text('ProDesk™'),
+              title: const Text(kProdeskName,
+                  style: TextStyle(fontFamilyFallback: kProdeskFontFallback)),
               content: Text(pt('Yeni versiya mövcuddur. Yeniləmək istəyirsiniz?')),
               actions: [
                 dialogButton(pt('Sonra'), onPressed: close, isOutline: true),
@@ -555,12 +559,9 @@ class _ProDeskHomeState extends State<ProDeskHome>
             opacity: CurvedAnimation(parent: _anim, curve: Curves.easeOut),
             child: Padding(
               padding: EdgeInsets.only(top: _isPhone ? 14 : 2, bottom: 2),
-              child: Text('ProDESK™',
-                  style: TextStyle(
-                      color: fg,
-                      fontSize: _isPhone ? 30 : 26,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2)),
+              child: Image.asset('assets/prodesk_wordmark.png',
+                  height: _isPhone ? 42 : 34,
+                  filterQuality: FilterQuality.medium),
             ),
           ),
           const SizedBox(height: 6),

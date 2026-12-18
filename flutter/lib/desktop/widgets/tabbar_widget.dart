@@ -651,9 +651,11 @@ class _DesktopTabState extends State<DesktopTab>
                         Offstage(
                             offstage: !showTitle,
                             child: const Text(
-                              "ProDesk™",
+                              kProdeskName,
                               style: TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w600),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  fontFamilyFallback: kProdeskFontFallback),
                             ).marginOnly(left: 2))
                       ]).marginOnly(
                         left: 5,

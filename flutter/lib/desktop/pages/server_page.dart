@@ -235,9 +235,12 @@ class ConnectionManagerState extends State<ConnectionManager>
         color: const Color(0xFF111111),
         alignment: Alignment.center,
         child: const Text(
-          'ProDesk™',
+          kProdeskName,
           style: TextStyle(
-              color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500),
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              fontFamilyFallback: kProdeskFontFallback),
         ),
       );
     }

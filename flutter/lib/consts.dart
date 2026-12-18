@@ -747,3 +747,12 @@ extension WindowsTargetExt on int {
 }
 
 const kCheckSoftwareUpdateFinish = 'check_software_update_finish';
+
+/// ProDesk: the program name as shown in text (double-struck style).
+const String kProdeskName = 'ℙ𝕣𝕠𝔻𝔼𝕊𝕂™';
+const List<String> kProdeskFontFallback = [
+  'Segoe UI Symbol',
+  'Cambria Math',
+  'Noto Sans Math',
+  'Noto Sans Symbols 2',
+];

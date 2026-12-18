@@ -5,6 +5,8 @@ rem Needs: Git and the GitHub CLI (gh).
 set "ROOT=E:\Claude"
 set "OWNER=Eminlist"
 set "SELF=%~f0"
+rem Programs installed a moment ago are not in this window's PATH yet: add their usual folders.
+set "PATH=%PATH%;C:\Program Files\Git\cmd;C:\Program Files\GitHub CLI"
 set "FAILED="
 set "AUTO="
 if /i "%~1"=="auto" set "AUTO=1"

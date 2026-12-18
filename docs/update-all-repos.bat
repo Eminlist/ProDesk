@@ -39,7 +39,12 @@ if not defined AUTO call :schedule
 exit /b 0
 
 :nogit
-echo Git tapilmadi. Evvelce Git qurasdir: https://git-scm.com/download/win
+echo Git tapilmadi.
+if defined AUTO exit /b 1
+echo Git qurulur...
+winget install --id Git.Git -e --accept-source-agreements --accept-package-agreements
+echo.
+echo Qurasdirma bitdi. Bu pencereni baglayin ve faylin ozunu yeniden acin.
 exit /b 1
 
 :nogh

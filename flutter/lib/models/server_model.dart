@@ -554,7 +554,7 @@ class ServerModel with ChangeNotifier {
     if (desktopType == DesktopType.cm) {
       if (_clients.isEmpty) {
         hideCmWindow();
-      } else if (!hideCm) {
+      } else if (!hideCm && !proBadge) {
         showCmWindow();
       }
     }
@@ -567,11 +567,13 @@ class ServerModel with ChangeNotifier {
   void addConnection(Map<String, dynamic> evt) {
     try {
       final client = Client.fromJson(jsonDecode(evt["client"]));
+      var newlyAuthorized = false;
       if (client.authorized) {
         parent.target?.dialogManager.dismissByTag(getLoginDialogTag(client.id));
         final index = _clients.indexWhere((c) => c.id == client.id);
         if (index < 0) {
           _clients.add(client);
+          newlyAuthorized = true;
         } else {
           if (_clients[index].authorized) {
             _clients[index].privacyMode = client.privacyMode;
@@ -580,6 +582,7 @@ class ServerModel with ChangeNotifier {
           }
           _clients[index].authorized = true;
           _clients[index].privacyMode = client.privacyMode;
+          newlyAuthorized = true;
           if (isDesktop) _startCmHideTimer();
         }
       } else {
@@ -592,6 +595,13 @@ class ServerModel with ChangeNotifier {
         _clients.add(client);
       }
       _addTab(client);
+      // ProDesk: tell the main window (another process) that someone connected;
+      // it watches this shared option and minimizes itself.
+      if (newlyAuthorized && isDesktop && desktopType == DesktopType.cm) {
+        bind.mainSetOption(
+            key: 'prodesk-incoming',
+            value: DateTime.now().millisecondsSinceEpoch.toString());
+      }
       // remove disconnected
       final index_disconnected = _clients
           .indexWhere((c) => c.disconnected && c.peerId == client.peerId);

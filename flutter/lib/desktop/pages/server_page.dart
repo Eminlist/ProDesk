@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/consts.dart';
+import 'package:flutter_hbb/desktop/pages/prodesk_home.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/cm_file_model.dart';
@@ -116,6 +117,56 @@ class _DesktopServerPageState extends State<DesktopServerPage>
   bool get wantKeepAlive => true;
 }
 
+/// ProDesk: tiny language switch (AZ / RU / TR / EN) next to the window's X.
+class _LangButton extends StatefulWidget {
+  const _LangButton({Key? key}) : super(key: key);
+
+  @override
+  State<_LangButton> createState() => _LangButtonState();
+}
+
+class _LangButtonState extends State<_LangButton> {
+  @override
+  Widget build(BuildContext context) {
+    final cur = prodeskLang();
+    final fg = Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white;
+    return PopupMenuButton<String>(
+      tooltip: '',
+      padding: EdgeInsets.zero,
+      offset: const Offset(0, 24),
+      onSelected: (v) async {
+        await bind.mainSetLocalOption(key: kCommConfKeyLang, value: v);
+        await bind.mainChangeLanguage(lang: v);
+        // Shared option: the main window (another process) follows it.
+        await bind.mainSetOption(key: 'prodesk-lang', value: v);
+        reloadCurrentWindow();
+        if (mounted) setState(() {});
+      },
+      itemBuilder: (_) => [
+        for (final l in const ['az', 'ru', 'tr', 'en'])
+          PopupMenuItem<String>(
+            value: l,
+            height: 28,
+            child: Text(l.toUpperCase(),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: l == cur ? FontWeight.w700 : FontWeight.w400)),
+          ),
+      ],
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(color: fg.withOpacity(0.35))),
+        child: Text(cur.toUpperCase(),
+            style: TextStyle(
+                fontSize: 10, fontWeight: FontWeight.w600, color: fg)),
+      ),
+    );
+  }
+}
+
 class ConnectionManager extends StatefulWidget {
   @override
   State<StatefulWidget> createState() => ConnectionManagerState();
@@ -213,7 +264,7 @@ class ConnectionManagerState extends State<ConnectionManager>
               controller: serverModel.tabController,
               selectedBorderColor: MyTheme.accent,
               maxLabelWidth: 100,
-              tail: null, //buildScrollJumper(),
+              tail: const _LangButton(),
               tabBuilder: (key, icon, label, themeConf) {
                 final client = serverModel.clients
                     .firstWhereOrNull((client) => client.id.toString() == key);
@@ -317,6 +368,7 @@ class ConnectionManagerState extends State<ConnectionManager>
               ),
             ),
           ),
+          const _LangButton(),
           const SizedBox(
             width: 4.0,
           ),

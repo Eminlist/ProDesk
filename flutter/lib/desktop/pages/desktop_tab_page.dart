@@ -61,15 +61,15 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
       final big = s.tabs[s.selected].key != kTabLabelHomePage;
       if (big == _bigWindow) return;
       _bigWindow = big;
-      windowManager.setMinimumSize(const Size(380, 460));
-      windowManager.setSize(big ? const Size(820, 620) : const Size(380, 460));
+      windowManager.setMinimumSize(const Size(380, 580));
+      windowManager.setSize(big ? const Size(820, 620) : const Size(380, 580));
     });
     tabController.onSelected = (key) {
       if (key == kTabLabelHomePage) {
-        windowManager.setMinimumSize(const Size(380, 460));
-        windowManager.setSize(const Size(380, 460));
+        windowManager.setMinimumSize(const Size(380, 580));
+        windowManager.setSize(const Size(380, 580));
       } else {
-        windowManager.setMinimumSize(const Size(380, 460));
+        windowManager.setMinimumSize(const Size(380, 580));
         windowManager.setSize(const Size(820, 620));
       }
     };

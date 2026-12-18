@@ -365,8 +365,8 @@ class _ProDeskHomeState extends State<ProDeskHome>
   Timer? _identityTimer;
   Timer? _sharedTimer;
   bool _tapSelectAll = false;
-  String _seenIncoming = bind.mainGetOption(key: 'prodesk-incoming');
-  String _seenLang = bind.mainGetOption(key: 'prodesk-lang');
+  String? _seenIncoming;
+  String? _seenLang;
   bool _clearConnect = bind.mainGetLocalOption(key: 'prodesk-clear-connect') == 'Y';
 
   @override
@@ -447,18 +447,20 @@ class _ProDeskHomeState extends State<ProDeskHome>
 
   Future<void> _checkShared() async {
     try {
-      final inc = bind.mainGetOption(key: 'prodesk-incoming');
+      final inc = await bind.mainGetOption(key: 'prodesk-incoming');
+      final first = _seenIncoming == null;
       if (inc != _seenIncoming) {
         _seenIncoming = inc;
         final t = int.tryParse(inc) ?? 0;
-        if (DateTime.now().millisecondsSinceEpoch - t < 20000) {
+        if (!first && DateTime.now().millisecondsSinceEpoch - t < 20000) {
           await windowManager.minimize();
         }
       }
-      final l = bind.mainGetOption(key: 'prodesk-lang');
+      final l = await bind.mainGetOption(key: 'prodesk-lang');
+      final firstL = _seenLang == null;
       if (l != _seenLang) {
         _seenLang = l;
-        if (const ['az', 'ru', 'tr', 'en'].contains(l) && l != prodeskLang()) {
+        if (!firstL && const ['az', 'ru', 'tr', 'en'].contains(l) && l != prodeskLang()) {
           await bind.mainSetLocalOption(key: kCommConfKeyLang, value: l);
           await bind.mainChangeLanguage(lang: l);
           reloadAllWindows();
